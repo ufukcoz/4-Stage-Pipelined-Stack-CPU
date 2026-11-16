@@ -1,0 +1,16 @@
+build/
+*.vvp
+*.vcd
+*.lxt
+*.lxt2
+*.out
+*.log
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
+~$*
+*.tmp
+
+# Local simulator install (download separately; do not commit binaries)
+tools/iverilog/
