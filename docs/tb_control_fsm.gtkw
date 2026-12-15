@@ -1,0 +1,49 @@
+[*]
+[*] GTKWave clean layout for Member B (tb_control_fsm)
+[*]
+[dumpfile] "tb_control_fsm.vcd"
+[timestart] 35000
+[size] 1400 800
+[pos] -1 -1
+*-10.500000 55000 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1
+[sst_width] 220
+[signals_width] 200
+[sst_expanded] 1
+[sst_vpaned_height] 220
+@28
+tb_control_fsm.clk
+tb_control_fsm.rst
+@200
+-GIRDILER (INPUTS)
+@28
+tb_control_fsm.id_valid
+@22
+tb_control_fsm.id_opcode[3:0]
+@28
+tb_control_fsm.ex_valid
+tb_control_fsm.ex_stack_op[2:0]
+tb_control_fsm.wb_valid
+tb_control_fsm.branch_taken
+@24
+tb_control_fsm.depth_eff[4:0]
+@200
+-FSM DURUMU (0:RST 1:RUN 2:STALL 3:FLUSH 4:DRAIN 5:HALT 6:ERR)
+@24
+tb_control_fsm.fsm_state[2:0]
+@200
+-BORU HATTI KONTROL CIKISLARI
+@28
+tb_control_fsm.pc_en
+tb_control_fsm.pc_load
+tb_control_fsm.ifid_en
+tb_control_fsm.ifid_flush
+tb_control_fsm.idex_flush
+tb_control_fsm.exwb_flush
+@200
+-DURUM BAYRAKLARI
+@28
+tb_control_fsm.halted
+tb_control_fsm.error
+tb_control_fsm.stack_freeze
+[pattern_trace] 1
+[pattern_trace] 0

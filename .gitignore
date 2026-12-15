@@ -1,0 +1,10 @@
+# Simulation & build artifacts
+build/
+*.vcd
+*.vvp
+*.out
+*.log
+
+# OS / Editor junk
+.DS_Store
+Thumbs.db
