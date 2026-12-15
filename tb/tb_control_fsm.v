@@ -326,7 +326,7 @@ module tb_control_fsm;
         wb_underflow_err = 1'b1;
         branch_taken = 1'b1;
         #1;
-        check_cond(error && stack_freeze && !pc_en, "Priority: wb_error > branch");
+        check_cond(error && !pc_en, "Priority: wb_error > branch");
         tick();
         check_cond(fsm_state == `S_ERROR && error, "Priority: wb_error -> S_ERROR");
 
@@ -371,7 +371,7 @@ module tb_control_fsm;
         do_reset_to_run();
         id_valid = 1'b1; id_opcode = `OP_ADD; depth_eff = 5'd1;
         #1;
-        check_cond(error && stack_freeze, "Underflow detected same cycle");
+        check_cond(error && !pc_en, "Underflow detected same cycle");
         tick();
         check_cond(fsm_state == `S_ERROR && error && stack_freeze, "Underflow -> S_ERROR");
         // Sticky even after clearing inputs
@@ -383,7 +383,7 @@ module tb_control_fsm;
         do_reset_to_run();
         id_valid = 1'b1; id_opcode = `OP_PUSH; depth_eff = 5'd16;
         #1;
-        check_cond(error && stack_freeze, "Overflow detected same cycle");
+        check_cond(error && !pc_en, "Overflow detected same cycle");
         tick();
         check_cond(fsm_state == `S_ERROR, "Overflow -> S_ERROR");
 
@@ -391,7 +391,7 @@ module tb_control_fsm;
         do_reset_to_run();
         id_valid = 1'b1; id_opcode = 4'h7; depth_eff = 5'd2;
         #1;
-        check_cond(error && stack_freeze, "Illegal opcode detected same cycle");
+        check_cond(error && !pc_en, "Illegal opcode detected same cycle");
         tick();
         check_cond(fsm_state == `S_ERROR, "Illegal opcode -> S_ERROR");
 

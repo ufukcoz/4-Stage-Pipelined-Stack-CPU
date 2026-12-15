@@ -238,7 +238,7 @@ module control_unit (
                     ifid_flush   = 1'b1;
                     idex_flush   = 1'b1;
                     exwb_flush   = 1'b1;
-                    stack_freeze = 1'b1;
+                    stack_freeze = 1'b0; // registered S_ERROR drives stack_freeze (avoids comb loop)
                     error        = 1'b1;
                     next_state   = `S_ERROR;
                 end
@@ -294,7 +294,7 @@ module control_unit (
                     ifid_flush   = 1'b1;
                     idex_flush   = 1'b1;
                     exwb_flush   = 1'b1;
-                    stack_freeze = 1'b1;
+                    stack_freeze = 1'b0; // registered S_ERROR drives stack_freeze (avoids comb loop)
                     error        = 1'b1;
                     next_state   = `S_ERROR;
                 end
