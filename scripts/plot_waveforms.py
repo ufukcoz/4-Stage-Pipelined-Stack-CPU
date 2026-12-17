@@ -223,7 +223,7 @@ def plot_waveform(
             if abs(cur_mid - prev_mid) < span_ns * 0.28:
                 has_stagger = True
 
-    top_margin = 1.08 if has_stagger else 0.62
+    top_margin = 1.08 if has_stagger else 0.98
     fig_h = max(4.4, 0.58 * n_sig + 1.65)
     fig, ax = plt.subplots(figsize=(13.5, fig_h), dpi=200)
     fig.patch.set_facecolor("#FFFFFF")
@@ -402,13 +402,12 @@ def main():
     )
     wt_hl = []
     if stall_t is not None:
-        wt_hl.append((stall_t, stall_t + 10, "1-Cycle Stall", "#D97706"))
-        wt_hl.append((stall_t + 10, stall_t + 20, "Write-Through (TOS=3, NOS=5)", "#059669"))
+        wt_hl.append((stall_t, stall_t + 10, "1-Cycle Stall + Write-Through\n(TOS=3, NOS=5, depth_eff=2)", "#059669"))
 
     plot_waveform(
         vcd,
         title="Scenario 1: Write-Through & 1-Cycle Stall (prog/push_add.hex)",
-        subtitle="While PUSH 3 writes in WB, TOS=3, NOS=5, and depth_eff=2 are forwarded combinationally to ID in the same cycle",
+        subtitle="During the stall cycle, PUSH 3 in WB forwards TOS=3, NOS=5, and depth_eff=2 combinationally to ID in the same cycle",
         signals=[
             ("clk", "u_padd.clk", "dec", "#475569"),
             ("fsm_state", "u_padd.fsm_state", "fsm", "#D97706"),
