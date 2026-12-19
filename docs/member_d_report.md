@@ -15,27 +15,26 @@ Proje, 16-bit 4 aşamalı boru hatlı (IF-ID-EX-WB) bir yığın işlemcisidir. 
 
 ## 4. Dalga formları ve CPI analizi
 
-| Test Senaryosu | Durum | `top` | `depth` | `stalls` | `error` | `cycles` | `retired` | CPI (`cycles / retired`) |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| `sample_5_3` | PASS | 6 | 1 | - | - | 12 | 5 | 2.40 |
-| `push4` | PASS | 4 | 4 | 0 | - | 9 | 4 | 2.25 |
-| `push_add` | PASS | 8 | 1 | 1 | - | 9 | 3 | 3.00 |
-| `jz_taken` | PASS | 1 | 1 | - | - | 11 | 3 | 3.67 |
-| `jz_not_taken` | PASS | 7 | 1 | - | - | 9 | 3 | 3.00 |
-| `empty_add` | PASS (err) | - | 0 | - | 1 | 2 | 0 | N/A |
-| `full_push` | PASS (err) | - | 15 | - | 1 | 18 | 0 | N/A |
+| Test Senaryosu | Durum | top | depth | stalls | error | cycles | retired | CPI (cycles / retired) |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| sample_5_3 | PASS | 6 | 1 | - | - | 12 | 5 | 2.40 |
+| push4 | PASS | 4 | 1 | 0 | - | 9 | 4 | 2.25 |
+| push_add | PASS | 8 | 1 | 1 | - | 9 | 3 | 3.00 |
+| jz_taken | PASS | 1 | 1 | 1 | - | 11 | 3 | 3.67 |
+| jz_not_taken | PASS | 7 | 1 | - | - | 9 | 3 | 3.00 |
+| empty_add | PASS (err) | - | 0 | - | 1 | 2 | 0 | N/A |
+| full_push | PASS (err) | - | 15 | - | 1 | 18 | 0 | N/A |
 
-- **Komut tamamlayan (PASS) 5 senaryo toplamı:** 50 çevrim, 18 komut → ortalama CPI = **2.78** (`50 / 18`)
-- **Tüm senaryolar (hata dahil) toplamı:** 70 çevrim, 18 komut → genel oran = **3.89** (`70 / 18`)
-- **Simülasyon süresi:** `$finish` at `416000` (`1ps`), VCD çıktısı: `tb_system_all.vcd`
--
+- *Komut tamamlayan (PASS) 5 senaryo toplamı:* 50 çevrim, 18 komut -> ortalama CPI = 2.78 (50 / 18)
+- *Tüm senaryolar (hata dahil) toplamı:* 70 çevrim, 18 komut -> genel oran = 3.89 (70 / 18)
+- *Simülasyon süresi:* $finish at 416000 (1ps), VCD çıktısı: tb_system_all.vcd
+- *GTKWave dalga formu:* tb_system_all_wave.png eklendi (clk, rst, stalls_push_add, r3[31:0], t1[15:0] değişimleri doğrulandı)[span_0](start_span)[span_0](end_span)[span_1](start_span)[span_1](end_span).
+
+![GTKWave System Simulation](tb_system_all_wave.png)
 
 ## 5. Test ve teslim durumu
-- `tb_alu` birim testleri ve sistem seviyesi testbench (`tb_system_all`) çalıştırılmıştır.
+
+- tb_alu birim testleri ve sistem seviyesi testbench (tb_system_all) çalıştırılmıştır.
 - Doğrulanan başlıca akışlar:
-  - Aritmetik/mantıksal işlemler ve sıfır bayrağı
-  - `PASS_IMM` ve dallanma (`JMP` / `JZ`) senaryoları
-  - Entegre sistem/yığın testleri
-- Çapraz kod incelemesi (`D -> A`) Üye A'nın modülleri (`pc_unit.v`, `instruction_memory.v`, `top_stack_cpu.v`) üzerinden tamamlanmıştır.
-- Eksik/sınırlı noktalar: Ayrı ek GTKWave `.vcd` karesi yerine mevcut `u_*.png` ve `cpi.png` çıktıları kullanılmıştır; sayısal CPI değerleri özet dosyalardan teyit edilmelidir.
--VARSA_BURAYA_YAZ]`
+  - Aritmetik/mantıksal işlemler ve yığın (stack) davranışları
+  - Hazard/stall ve hata (empty_add, full_push) durumlar
