@@ -11,15 +11,15 @@ Proje, 16-bit 4 aşamalı boru hatlı (IF-ID-EX-WB) bir yığın işlemcisidir. 
 
 ## 3. Entegrasyon ve dal durumu
 - Kod entegrasyonu `develop` dalı üzerinden doğrulanmıştır.
-- `member_d` raporu ve GTKWave görselleri `docs/` altında ayrı dosyalar halinde tutulur (`member_d_report.md`, `wave_d_*.png`).
+- `member_d` raporu ve görselleri `docs/` altında ayrı dosyalar halinde tutulur (`member_d_report.md`, `u_fpush.png`, `cpi.png`).
 
 ## 4. Dalga formları ve CPI analizi
-- GTKWave ekran görüntüleri `docs/` dizinine eklenmiştir (`[wave_d_alu.png]`, `[wave_d_system_all.png]`).
+- Görsel ve test kanıtları `docs/` dizinine eklenmiştir (`u_fpush.png`, `cpi.png`, `u_eadd.png`, `u_jznt.png`, `u_jzt.png`, `u_padd.png`, `u_push4.png`, `u_sample.png`).
 - Performans özeti:
-  - Toplam çevrim: `[SAYI]`
-  - Toplam komut: `[SAYI]`
-  - Ortalama CPI: `[DEĞER]`
-  - Ayrıntılı özet/sunum notu: `[Member D Slide Handoff.pdf]`
+  - Toplam çevrim: `Test Speeds and CPI Summary_261219_134...` ve `Member D Slide Handoff.pdf` dosyalarına bakınız (rapor commit anında sayısal özet dosyadan aktarılmadı).
+  - Toplam komut: `Test Speeds and CPI Summary_261219_134...` ve `Member D Slide Handoff.pdf` dosyalarına bakınız.
+  - Ortalama CPI: `Test Speeds and CPI Summary_261219_134...` ve `Member D Slide Handoff.pdf` dosyalarına bakınız.
+  - Ayrıntılı özet/sunum notu: `Member D Slide Handoff.pdf`
 
 ## 5. Test ve teslim durumu
 - `tb_alu` birim testleri ve sistem seviyesi testbench (`tb_system_all`) çalıştırılmıştır.
@@ -28,4 +28,5 @@ Proje, 16-bit 4 aşamalı boru hatlı (IF-ID-EX-WB) bir yığın işlemcisidir. 
   - `PASS_IMM` ve dallanma (`JMP` / `JZ`) senaryoları
   - Entegre sistem/yığın testleri
 - Çapraz kod incelemesi (`D -> A`) Üye A'nın modülleri (`pc_unit.v`, `instruction_memory.v`, `top_stack_cpu.v`) üzerinden tamamlanmıştır.
-- Eksik/sınırlı noktalar: `[CPI_VEYA_TEST_SINIRLILIGI_VARSA_BURAYA_YAZ]`
+- Eksik/sınırlı noktalar: Ayrı ek GTKWave `.vcd` karesi yerine mevcut `u_*.png` ve `cpi.png` çıktıları kullanılmıştır; sayısal CPI değerleri özet dosyalardan teyit edilmelidir.
+-VARSA_BURAYA_YAZ]`
