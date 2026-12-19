@@ -1,0 +1,1674 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>4-Stage Pipelined Stack CPU Simulator</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #ffffff;
+      color: #0f172a;
+      user-select: none;
+    }
+    .mono { font-family: 'JetBrains Mono', monospace; }
+
+    /* Subtle engineering dot grid */
+    #canvas-wrapper {
+      background-color: #ffffff;
+      background-image: radial-gradient(#cbd5e1 1px, transparent 1px);
+      background-size: 22px 22px;
+      cursor: grab;
+    }
+    #canvas-wrapper:active { cursor: grabbing; }
+
+    /* SVG Datapath Styling */
+    .wire-data {
+      fill: none;
+      stroke: #1e293b;
+      stroke-width: 2.2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      transition: stroke 0.2s ease, stroke-width 0.2s ease;
+    }
+    .wire-ctrl {
+      fill: none;
+      stroke: #38bdf8;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      transition: stroke 0.2s ease, stroke-width 0.2s ease;
+    }
+    .wire-active-data {
+      stroke: #0f172a;
+      stroke-width: 3;
+    }
+    .wire-active-ctrl {
+      stroke: #0284c7;
+      stroke-width: 2.8;
+      filter: drop-shadow(0 0 3px rgba(2, 132, 199, 0.45));
+    }
+    .wire-wt {
+      stroke: #10b981 !important;
+      stroke-width: 3.4 !important;
+      stroke-dasharray: 8 5;
+      animation: flowDash 0.7s linear infinite;
+      filter: drop-shadow(0 0 4px rgba(16, 185, 129, 0.55));
+    }
+    .wire-branch {
+      stroke: #9333ea !important;
+      stroke-width: 3.2 !important;
+      stroke-dasharray: 8 5;
+      animation: flowDash 0.7s linear infinite;
+      filter: drop-shadow(0 0 4px rgba(147, 51, 234, 0.5));
+    }
+    .wire-error {
+      stroke: #ef4444 !important;
+      stroke-width: 3.2 !important;
+      filter: drop-shadow(0 0 4px rgba(239, 68, 68, 0.5));
+    }
+    @keyframes flowDash {
+      to { stroke-dashoffset: -26; }
+    }
+
+    .block-box {
+      fill: #ffffff;
+      stroke: #0f172a;
+      stroke-width: 2.2;
+      transition: filter 0.2s ease, stroke 0.2s ease, fill 0.2s ease;
+      cursor: pointer;
+    }
+    .block-box:hover {
+      fill: #f8fafc;
+      filter: drop-shadow(0 4px 10px rgba(15, 23, 42, 0.12));
+    }
+    .block-ctrl {
+      fill: #f0f9ff;
+      stroke: #0284c7;
+      stroke-width: 2.4;
+      cursor: pointer;
+      transition: filter 0.2s ease, fill 0.2s ease;
+    }
+    .block-ctrl:hover {
+      fill: #e0f2fe;
+      filter: drop-shadow(0 4px 12px rgba(2, 132, 199, 0.18));
+    }
+    .pipe-reg {
+      fill: #ffffff;
+      stroke: #0f172a;
+      stroke-width: 2.2;
+      transition: stroke 0.2s, fill 0.2s, filter 0.2s;
+    }
+    .pipe-reg-stall {
+      fill: #fffbeb !important;
+      stroke: #d97706 !important;
+      stroke-width: 3 !important;
+      filter: drop-shadow(0 0 8px rgba(217, 119, 6, 0.45));
+    }
+    .pipe-reg-flush {
+      fill: #fef2f2 !important;
+      stroke: #dc2626 !important;
+      stroke-width: 3 !important;
+      filter: drop-shadow(0 0 8px rgba(220, 38, 38, 0.45));
+    }
+    .stack-frozen {
+      fill: #fef2f2 !important;
+      stroke: #dc2626 !important;
+      stroke-width: 3 !important;
+      filter: drop-shadow(0 0 10px rgba(220, 38, 38, 0.4));
+    }
+    .stack-wt-glow {
+      stroke: #059669 !important;
+      stroke-width: 3 !important;
+      filter: drop-shadow(0 0 10px rgba(16, 185, 129, 0.35));
+    }
+
+    .val-pill-bg {
+      fill: #f1f5f9;
+      stroke: #cbd5e1;
+      stroke-width: 1;
+      rx: 5;
+      ry: 5;
+    }
+    .val-pill-text {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      font-weight: 600;
+      fill: #0f172a;
+    }
+    .val-pill-wt .val-pill-bg { fill: #d1fae5; stroke: #10b981; }
+    .val-pill-wt .val-pill-text { fill: #065f46; }
+    .val-pill-err .val-pill-bg { fill: #fee2e2; stroke: #ef4444; }
+    .val-pill-err .val-pill-text { fill: #991b1b; }
+    .val-pill-br .val-pill-bg { fill: #f3e8ff; stroke: #9333ea; }
+    .val-pill-br .val-pill-text { fill: #6b21a8; }
+
+    /* Custom subtle scrollbars */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+  </style>
+</head>
+<body class="relative w-screen h-screen overflow-hidden">
+
+  <!-- FULL-VIEWPORT INTERACTIVE SVG CANVAS -->
+  <div id="canvas-wrapper" class="w-full h-full relative overflow-hidden">
+    <svg id="datapath-svg" class="w-full h-full block" viewBox="0 0 1400 760" preserveAspectRatio="xMidYMid meet">
+      <defs>
+        <marker id="arrow-blk" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M 0 1 L 10 5 L 0 9 z" fill="#1e293b" />
+        </marker>
+        <marker id="arrow-blu" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M 0 1 L 10 5 L 0 9 z" fill="#0284c7" />
+        </marker>
+        <marker id="arrow-grn" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M 0 1 L 10 5 L 0 9 z" fill="#10b981" />
+        </marker>
+        <marker id="arrow-pur" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M 0 1 L 10 5 L 0 9 z" fill="#9333ea" />
+        </marker>
+        <marker id="arrow-red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M 0 1 L 10 5 L 0 9 z" fill="#ef4444" />
+        </marker>
+      </defs>
+
+      <!-- Pan / Zoom Transform Group -->
+      <g id="viewport-group">
+
+        <!-- STAGE HEADERS & LIVE INSTRUCTION PILLS -->
+        <g id="stage-headers" font-family="Inter, sans-serif">
+          <!-- IF -->
+          <text x="165" y="42" text-anchor="middle" font-size="18" font-weight="700" fill="#0f172a">IF Stage</text>
+          <text x="165" y="59" text-anchor="middle" font-size="12" fill="#64748b">(Instruction Fetch)</text>
+          <g id="pill-if" transform="translate(95, 68)">
+            <rect width="140" height="26" rx="13" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.5" />
+            <text id="pill-if-text" x="70" y="17" text-anchor="middle" class="mono" font-size="12" font-weight="700" fill="#1d4ed8">NOP</text>
+          </g>
+
+          <!-- ID -->
+          <text x="490" y="42" text-anchor="middle" font-size="18" font-weight="700" fill="#0f172a">ID Stage</text>
+          <text x="490" y="59" text-anchor="middle" font-size="12" fill="#64748b">(Decode &amp; Stack Read)</text>
+          <g id="pill-id" transform="translate(420, 68)">
+            <rect width="140" height="26" rx="13" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.5" />
+            <text id="pill-id-text" x="70" y="17" text-anchor="middle" class="mono" font-size="12" font-weight="700" fill="#475569">BUBBLE</text>
+          </g>
+
+          <!-- EX -->
+          <text x="820" y="42" text-anchor="middle" font-size="18" font-weight="700" fill="#0f172a">EX Stage</text>
+          <text x="820" y="59" text-anchor="middle" font-size="12" fill="#64748b">(Execute &amp; Branch)</text>
+          <g id="pill-ex" transform="translate(750, 68)">
+            <rect width="140" height="26" rx="13" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.5" />
+            <text id="pill-ex-text" x="70" y="17" text-anchor="middle" class="mono" font-size="12" font-weight="700" fill="#475569">BUBBLE</text>
+          </g>
+
+          <!-- WB -->
+          <text x="1175" y="42" text-anchor="middle" font-size="18" font-weight="700" fill="#0f172a">WB Stage</text>
+          <text x="1175" y="59" text-anchor="middle" font-size="12" fill="#64748b">(Writeback &amp; Stack Update)</text>
+          <g id="pill-wb" transform="translate(1105, 68)">
+            <rect width="140" height="26" rx="13" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.5" />
+            <text id="pill-wb-text" x="70" y="17" text-anchor="middle" class="mono" font-size="12" font-weight="700" fill="#475569">BUBBLE</text>
+          </g>
+        </g>
+
+        <!-- ==================== CONTROL WIRES (BLUE) ==================== -->
+        <g id="control-wires">
+          <!-- pc_load from Control Unit to PC Mux -->
+          <path id="w-pc-load" class="wire-ctrl" d="M 435 162 L 82 162 L 82 323" marker-end="url(#arrow-blu)" />
+          <text x="235" y="156" class="mono" font-size="10.5" fill="#0284c7" font-weight="600">pc_load</text>
+
+          <!-- pc_en from Control Unit to PC Reg -->
+          <path id="w-pc-en" class="wire-ctrl" d="M 435 182 L 146 182 L 146 332" marker-end="url(#arrow-blu)" />
+          <text x="235" y="176" class="mono" font-size="10.5" fill="#0284c7" font-weight="600">pc_en</text>
+
+          <!-- ifid_en & ifid_flush to IF/ID -->
+          <path id="w-ifid-ctrl" class="wire-ctrl" d="M 435 202 L 348 202" marker-end="url(#arrow-blu)" />
+          <text x="392" y="196" text-anchor="middle" class="mono" font-size="10" fill="#0284c7" font-weight="600">ifid_en/flush</text>
+
+          <!-- idex_flush to ID/EX -->
+          <path id="w-idex-flush" class="wire-ctrl" d="M 565 162 L 664 162" marker-end="url(#arrow-blu)" />
+          <text x="615" y="156" text-anchor="middle" class="mono" font-size="10.5" fill="#0284c7" font-weight="600">idex_flush</text>
+
+          <!-- exwb_flush to EX/WB -->
+          <path id="w-exwb-flush" class="wire-ctrl" d="M 565 182 L 990 182" marker-end="url(#arrow-blu)" />
+          <text x="820" y="176" text-anchor="middle" class="mono" font-size="10.5" fill="#0284c7" font-weight="600">exwb_flush</text>
+
+          <!-- stack_freeze to Hardware Stack -->
+          <path id="w-stack-freeze" class="wire-ctrl" d="M 565 202 L 1165 202 L 1165 322" marker-end="url(#arrow-blu)" />
+          <text x="1085" y="196" text-anchor="middle" class="mono" font-size="10.5" fill="#0284c7" font-weight="600">stack_freeze</text>
+
+          <!-- dec_alu_op -> ID/EX -> ALU -->
+          <path id="w-alu-op-id" class="wire-ctrl" d="M 565 224 L 664 224" marker-end="url(#arrow-blu)" />
+          <text x="615" y="218" text-anchor="middle" class="mono" font-size="10" fill="#0284c7">alu_op[2:0]</text>
+          <path id="w-alu-op-ex" class="wire-ctrl" d="M 694 224 L 832 224 L 832 342" marker-end="url(#arrow-blu)" />
+
+          <!-- dec_stack_op -> ID/EX -> EX/WB -> Stack -->
+          <path id="w-stack-op-id" class="wire-ctrl" d="M 565 246 L 664 246" marker-end="url(#arrow-blu)" />
+          <text x="615" y="240" text-anchor="middle" class="mono" font-size="10" fill="#0284c7">stack_op[2:0]</text>
+          <path id="w-stack-op-ex" class="wire-ctrl" d="M 694 246 L 990 246" marker-end="url(#arrow-blu)" />
+          <path id="w-stack-op-wb" class="wire-ctrl" d="M 1020 246 L 1125 246 L 1125 322" marker-end="url(#arrow-blu)" />
+
+          <!-- dec_is_jmp/jz -> ID/EX -> Branch Unit -->
+          <path id="w-br-ctrl-id" class="wire-ctrl" d="M 565 268 L 664 268" marker-end="url(#arrow-blu)" />
+          <text x="615" y="262" text-anchor="middle" class="mono" font-size="10" fill="#0284c7">is_jmp / is_jz</text>
+          <path id="w-br-ctrl-ex" class="wire-ctrl" d="M 694 268 L 745 268 L 745 552 L 775 552" marker-end="url(#arrow-blu)" />
+
+          <!-- branch_taken feedback from Branch Unit to Control Unit -->
+          <path id="w-branch-taken" class="wire-ctrl" d="M 902 548 L 930 548 L 930 286 L 565 286" marker-end="url(#arrow-blu)" />
+          <text x="922" y="538" text-anchor="end" class="mono" font-size="10" fill="#0284c7" font-weight="600">branch_taken</text>
+        </g>
+
+        <!-- ==================== DATA WIRES (BLACK) ==================== -->
+        <g id="data-wires">
+          <!-- PC Mux -> PC -->
+          <path id="w-mux-pc" class="wire-data" d="M 98 360 L 124 360" marker-end="url(#arrow-blk)" />
+          <!-- PC -> IMEM & Adder -->
+          <path id="w-pc-imem" class="wire-data" d="M 168 360 L 210 360" marker-end="url(#arrow-blk)" />
+          <circle cx="186" cy="360" r="3.5" fill="#1e293b" />
+          <path id="w-pc-add" class="wire-data" d="M 186 360 L 186 520 L 214 520" marker-end="url(#arrow-blk)" />
+          <!-- +1 constant to Adder -->
+          <path class="wire-data" d="M 192 566 L 214 566" marker-end="url(#arrow-blk)" />
+          <text x="184" y="570" text-anchor="end" class="mono" font-size="12" font-weight="700" fill="#0f172a">1</text>
+          <!-- Adder -> PC Mux (0) -->
+          <path id="w-add-mux" class="wire-data" d="M 272 543 L 292 543 L 292 618 L 36 618 L 36 346 L 64 346" marker-end="url(#arrow-blk)" />
+          <text x="165" y="611" text-anchor="middle" class="mono" font-size="10.5" fill="#475569">PC + 1</text>
+
+          <!-- IMEM -> IF/ID -->
+          <path id="w-imem-ifid" class="wire-data" d="M 304 385 L 320 385" marker-end="url(#arrow-blk)" />
+
+          <!-- IF/ID -> Opcode (to Control Unit) & Imm (to Sign Extend) -->
+          <path id="w-ifid-split" class="wire-data" d="M 350 385 L 385 385" />
+          <circle cx="385" cy="385" r="3.5" fill="#1e293b" />
+          <!-- Opcode up to Control Unit -->
+          <path id="w-id-opcode" class="wire-data" d="M 385 385 L 385 246 L 435 246" marker-end="url(#arrow-blk)" />
+          <text x="392" y="315" class="mono" font-size="10.5" fill="#334155">[15:12] op</text>
+          <!-- Imm down to Sign Extend -->
+          <path id="w-id-imm-in" class="wire-data" d="M 385 385 L 385 520 L 442 520" marker-end="url(#arrow-blk)" />
+          <text x="392" y="468" class="mono" font-size="10.5" fill="#334155">[7:0] imm</text>
+          <!-- Sign Extend -> ID/EX -->
+          <path id="w-sext-idex" class="wire-data" d="M 558 520 L 664 520" marker-end="url(#arrow-blk)" />
+          <text x="610" y="513" text-anchor="middle" class="mono" font-size="10.5" fill="#334155">imm[15:0]</text>
+
+          <!-- ID/EX -> EX (TOS, NOS, IMM) -->
+          <path id="w-ex-tos" class="wire-data" d="M 694 375 L 792 375" marker-end="url(#arrow-blk)" />
+          <text x="742" y="368" text-anchor="middle" class="mono" font-size="10.5" fill="#334155">ex_tos</text>
+
+          <path id="w-ex-nos" class="wire-data" d="M 694 425 L 792 425" marker-end="url(#arrow-blk)" />
+          <text x="742" y="418" text-anchor="middle" class="mono" font-size="10.5" fill="#334155">ex_nos</text>
+
+          <path id="w-ex-imm" class="wire-data" d="M 694 520 L 762 520 L 762 456 L 792 456" marker-end="url(#arrow-blk)" />
+          <circle cx="762" cy="520" r="3.5" fill="#1e293b" />
+          <!-- ex_imm to Branch Unit -->
+          <path id="w-ex-imm-br" class="wire-data" d="M 762 520 L 762 586 L 775 586" marker-end="url(#arrow-blk)" />
+          <!-- ex_tos tap to Branch Unit -->
+          <circle cx="722" cy="375" r="3.5" fill="#1e293b" />
+          <path id="w-ex-tos-br" class="wire-data" d="M 722 375 L 722 570 L 775 570" marker-end="url(#arrow-blk)" />
+
+          <!-- ALU -> EX/WB -->
+          <path id="w-alu-exwb" class="wire-data" d="M 874 415 L 990 415" marker-end="url(#arrow-blk)" />
+          <text x="932" y="408" text-anchor="middle" class="mono" font-size="10.5" fill="#334155">alu_result[15:0]</text>
+
+          <!-- EX/WB -> Hardware Stack (data_in) -->
+          <path id="w-exwb-stack" class="wire-data" d="M 1020 415 L 1084 415" marker-end="url(#arrow-blk)" />
+          <text x="1052" y="408" text-anchor="middle" class="mono" font-size="10.5" fill="#334155">data_in</text>
+
+          <!-- Branch Addr feedback: Branch Unit -> IF PC Mux (1) -->
+          <path id="w-branch-addr" class="wire-data" d="M 902 582 L 946 582 L 946 656 L 20 656 L 20 374 L 64 374" marker-end="url(#arrow-blk)" />
+          <text x="515" y="649" text-anchor="middle" class="mono" font-size="10.5" fill="#475569">branch_addr[7:0]</text>
+
+          <!-- WRITE-THROUGH FEEDBACK BUS: Hardware Stack (TOS, NOS) -> ID/EX -->
+          <path id="w-wt-tos" class="wire-data" d="M 1266 375 L 1318 375 L 1318 696 L 605 696 L 605 375 L 664 375" marker-end="url(#arrow-blk)" />
+          <path id="w-wt-nos" class="wire-data" d="M 1266 425 L 1336 425 L 1336 718 L 584 718 L 584 425 L 664 425" marker-end="url(#arrow-blk)" />
+          <text id="wt-bus-label" x="960" y="689" text-anchor="middle" class="mono" font-size="11" font-weight="700" fill="#0f172a">TOS[15:0] &amp; NOS[15:0] Write-Through Feedback Bus (WB → ID)</text>
+        </g>
+
+        <!-- ==================== HARDWARE BLOCKS ==================== -->
+        <!-- PC Mux (2:1) -->
+        <g id="blk-pcmux" onclick="inspectBlock('pcmux')">
+          <polygon class="block-box" points="66,326 98,340 98,380 66,394" />
+          <text x="76" y="352" class="mono" font-size="11" font-weight="700" fill="#0f172a">0</text>
+          <text x="76" y="378" class="mono" font-size="11" font-weight="700" fill="#0f172a">1</text>
+        </g>
+
+        <!-- PC Register -->
+        <g id="blk-pc" onclick="inspectBlock('pc')">
+          <rect class="block-box" x="126" y="334" width="42" height="58" rx="3" />
+          <polygon points="140,334 154,334 147,344" fill="none" stroke="#0f172a" stroke-width="1.8" />
+          <text x="147" y="370" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a">PC</text>
+        </g>
+
+        <!-- PC + 1 Adder -->
+        <g id="blk-adder">
+          <polygon class="block-box" points="216,502 272,522 272,564 216,584 216,554 232,543 216,532" />
+          <text x="252" y="549" text-anchor="middle" font-size="18" font-weight="700" fill="#0f172a">+</text>
+        </g>
+
+        <!-- Instruction Memory -->
+        <g id="blk-imem" onclick="inspectBlock('imem')">
+          <rect class="block-box" x="212" y="328" width="92" height="114" rx="4" />
+          <text x="258" y="372" text-anchor="middle" font-size="13" font-weight="700" fill="#1d4ed8">Instruction</text>
+          <text x="258" y="390" text-anchor="middle" font-size="13" font-weight="700" fill="#1d4ed8">Memory</text>
+          <text x="258" y="408" text-anchor="middle" class="mono" font-size="10" fill="#64748b">256×16 ROM</text>
+          <text x="220" y="364" class="mono" font-size="10" font-weight="700" fill="#475569">A</text>
+          <text x="296" y="389" text-anchor="end" class="mono" font-size="10" font-weight="700" fill="#475569">RD</text>
+        </g>
+
+        <!-- PIPELINE REGISTER: IF/ID -->
+        <g id="reg-ifid" onclick="inspectBlock('ifid')">
+          <rect id="reg-ifid-box" class="pipe-reg" x="322" y="130" width="28" height="465" rx="3" />
+          <polygon points="328,130 344,130 336,143" fill="none" stroke="#0f172a" stroke-width="1.8" />
+          <text x="336" y="122" text-anchor="middle" class="mono" font-size="11" font-weight="700" fill="#0f172a">IF/ID</text>
+        </g>
+
+        <!-- Control Unit (7-State FSM & Decoder) -->
+        <g id="blk-ctrl" onclick="inspectBlock('ctrl')">
+          <rect id="blk-ctrl-box" class="block-ctrl" x="437" y="144" width="128" height="156" rx="14" />
+          <text x="501" y="182" text-anchor="middle" font-size="14" font-weight="700" fill="#0369a1">Control Unit</text>
+          <text x="501" y="200" text-anchor="middle" font-size="11" fill="#0284c7">(7-State FSM</text>
+          <text x="501" y="214" text-anchor="middle" font-size="11" fill="#0284c7">&amp; Decoder)</text>
+          <!-- Live FSM Badge inside Control Unit -->
+          <rect id="ctrl-fsm-bg" x="455" y="232" width="92" height="24" rx="6" fill="#0284c7" />
+          <text id="ctrl-fsm-txt" x="501" y="248" text-anchor="middle" class="mono" font-size="11" font-weight="700" fill="#ffffff">S_RESET</text>
+          <text id="ctrl-haz-txt" x="501" y="278" text-anchor="middle" class="mono" font-size="10" font-weight="600" fill="#475569">haz:0 br:0</text>
+        </g>
+
+        <!-- Sign Extend -->
+        <g id="blk-sext">
+          <polygon class="block-box" points="444,500 558,490 558,550 444,540" />
+          <text x="501" y="518" text-anchor="middle" font-size="12" font-weight="700" fill="#1d4ed8">Sign Extend</text>
+          <text x="501" y="534" text-anchor="middle" class="mono" font-size="10" fill="#64748b">8 → 16 bit</text>
+        </g>
+
+        <!-- PIPELINE REGISTER: ID/EX -->
+        <g id="reg-idex" onclick="inspectBlock('idex')">
+          <rect id="reg-idex-box" class="pipe-reg" x="666" y="130" width="28" height="465" rx="3" />
+          <polygon points="672,130 688,130 680,143" fill="none" stroke="#0f172a" stroke-width="1.8" />
+          <text x="680" y="122" text-anchor="middle" class="mono" font-size="11" font-weight="700" fill="#0f172a">ID/EX</text>
+        </g>
+
+        <!-- ALU (Trapezoid) -->
+        <g id="blk-alu" onclick="inspectBlock('alu')">
+          <polygon class="block-box" points="794,344 874,376 874,454 794,486 794,432 818,415 794,398" />
+          <text x="844" y="410" text-anchor="middle" font-size="15" font-weight="700" fill="#1d4ed8">ALU</text>
+          <text id="alu-op-badge" x="844" y="428" text-anchor="middle" class="mono" font-size="10" font-weight="700" fill="#0284c7">ADD</text>
+        </g>
+
+        <!-- Branch Unit -->
+        <g id="blk-branch" onclick="inspectBlock('branch')">
+          <rect id="blk-branch-box" class="block-box" x="777" y="532" width="125" height="72" rx="6" />
+          <text x="839" y="556" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a">Branch Unit</text>
+          <text x="839" y="572" text-anchor="middle" class="mono" font-size="10" fill="#64748b">JMP / JZ (TOS==0)</text>
+          <text id="br-status-txt" x="839" y="592" text-anchor="middle" class="mono" font-size="11" font-weight="700" fill="#475569">taken = 0</text>
+        </g>
+
+        <!-- PIPELINE REGISTER: EX/WB -->
+        <g id="reg-exwb" onclick="inspectBlock('exwb')">
+          <rect id="reg-exwb-box" class="pipe-reg" x="992" y="130" width="28" height="465" rx="3" />
+          <polygon points="998,130 1014,130 1006,143" fill="none" stroke="#0f172a" stroke-width="1.8" />
+          <text x="1006" y="122" text-anchor="middle" class="mono" font-size="11" font-weight="700" fill="#0f172a">EX/WB</text>
+        </g>
+
+        <!-- Hardware Stack (16x16 LIFO + Write-Through) -->
+        <g id="blk-stack" onclick="inspectBlock('stack')">
+          <rect id="blk-stack-box" class="block-box" x="1086" y="324" width="180" height="234" rx="6" />
+          <polygon points="1168,324 1184,324 1176,336" fill="none" stroke="#0f172a" stroke-width="1.8" />
+          <text x="1176" y="358" text-anchor="middle" font-size="15" font-weight="700" fill="#1d4ed8">Hardware Stack</text>
+          <text x="1176" y="375" text-anchor="middle" class="mono" font-size="10.5" fill="#64748b">16×16 LIFO + Write-Through</text>
+
+          <!-- Internal live telemetry lines inside Stack box -->
+          <line x1="1098" y1="388" x2="1254" y2="388" stroke="#e2e8f0" stroke-width="1.5" />
+          <text x="1102" y="410" class="mono" font-size="11" fill="#475569">SP (depth):</text>
+          <text id="stk-sp-val" x="1250" y="410" text-anchor="end" class="mono" font-size="12" font-weight="700" fill="#0f172a">0</text>
+
+          <text x="1102" y="432" class="mono" font-size="11" fill="#475569">depth_eff:</text>
+          <text id="stk-deff-val" x="1250" y="432" text-anchor="end" class="mono" font-size="12" font-weight="700" fill="#059669">0</text>
+
+          <text x="1102" y="454" class="mono" font-size="11" fill="#475569">TOS / NOS:</text>
+          <text id="stk-tosnos-val" x="1250" y="454" text-anchor="end" class="mono" font-size="12" font-weight="700" fill="#1d4ed8">0 / 0</text>
+
+          <text x="1102" y="476" class="mono" font-size="11" fill="#475569">WB op:</text>
+          <text id="stk-op-val" x="1250" y="476" text-anchor="end" class="mono" font-size="11.5" font-weight="700" fill="#0f172a">NONE</text>
+
+          <line x1="1098" y1="490" x2="1254" y2="490" stroke="#e2e8f0" stroke-width="1.5" />
+
+          <!-- Status badges inside Stack -->
+          <rect id="stk-flag-wt-bg" x="1102" y="502" width="70" height="20" rx="4" fill="#f1f5f9" />
+          <text id="stk-flag-wt-txt" x="1137" y="516" text-anchor="middle" class="mono" font-size="9.5" font-weight="700" fill="#64748b">WT: OFF</text>
+
+          <rect id="stk-flag-frz-bg" x="1180" y="502" width="72" height="20" rx="4" fill="#f1f5f9" />
+          <text id="stk-flag-frz-txt" x="1216" y="516" text-anchor="middle" class="mono" font-size="9.5" font-weight="700" fill="#64748b">UNLOCKED</text>
+
+          <text id="stk-flags-txt" x="1176" y="544" text-anchor="middle" class="mono" font-size="10" fill="#64748b">empty:1 full:0 err:0</text>
+        </g>
+
+        <!-- ==================== LIVE VALUE CALLOUT PILLS ==================== -->
+        <g id="live-callouts">
+          <!-- PC Value -->
+          <g id="tag-pc" transform="translate(115, 400)">
+            <rect class="val-pill-bg" width="64" height="20" />
+            <text id="tag-pc-txt" class="val-pill-text" x="32" y="14" text-anchor="middle">PC:0x00</text>
+          </g>
+          <!-- Fetched Instr -->
+          <g id="tag-instr" transform="translate(216, 450)">
+            <rect class="val-pill-bg" width="84" height="20" />
+            <text id="tag-instr-txt" class="val-pill-text" x="42" y="14" text-anchor="middle">0x1005</text>
+          </g>
+          <!-- depth_eff_total -->
+          <g id="tag-deff-tot" transform="translate(437, 310)">
+            <rect class="val-pill-bg" width="128" height="20" />
+            <text id="tag-deff-tot-txt" class="val-pill-text" x="64" y="14" text-anchor="middle">depth_tot: 0</text>
+          </g>
+          <!-- ALU Result -->
+          <g id="tag-alu" transform="translate(888, 424)">
+            <rect class="val-pill-bg" width="86" height="20" />
+            <text id="tag-alu-txt" class="val-pill-text" x="43" y="14" text-anchor="middle">ALU: 0</text>
+          </g>
+          <!-- Write-Through TOS/NOS Pill on bottom bus -->
+          <g id="tag-wt" transform="translate(870, 704)">
+            <rect class="val-pill-bg" width="180" height="22" />
+            <text id="tag-wt-txt" class="val-pill-text" x="90" y="15" text-anchor="middle">TOS: 0 | NOS: 0</text>
+          </g>
+        </g>
+
+      </g>
+    </svg>
+  </div>
+
+  <!-- TOP-LEFT HEADER & LIVE STATUS PILLS -->
+  <div class="fixed top-4 left-4 z-20 flex flex-wrap items-center gap-2 bg-white/95 backdrop-blur-md border border-slate-200/90 shadow-sm rounded-2xl px-4 py-2.5">
+    <div class="flex items-center gap-2.5 pr-3 border-r border-slate-200">
+      <div class="w-8 h-8 rounded-xl bg-blue-600 text-white flex items-center justify-center font-bold mono text-sm shadow-sm">S4</div>
+      <div>
+        <h1 class="text-sm font-bold text-slate-900 leading-tight">4-Stage Pipelined Stack CPU</h1>
+        <p class="text-[11px] text-slate-500 leading-tight">IF → ID → EX → WB · Write-Through LIFO</p>
+      </div>
+    </div>
+
+    <!-- Live Metrics -->
+    <div class="flex items-center gap-1.5 text-xs mono">
+      <span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-semibold">
+        CYC <span id="hdr-cycle" class="text-slate-950">0</span>
+      </span>
+      <span id="hdr-fsm" class="px-2.5 py-1 rounded-lg bg-slate-200 text-slate-800 font-bold">
+        S_RESET
+      </span>
+      <span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-semibold">
+        RET <span id="hdr-retired" class="text-slate-950">0</span>
+      </span>
+      <span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-semibold">
+        CPI <span id="hdr-cpi" class="text-slate-950">—</span>
+      </span>
+    </div>
+
+    <!-- Drawer Toggles -->
+    <div class="flex items-center gap-1 pl-2 border-l border-slate-200">
+      <button onclick="openDrawer('stack')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-700 hover:bg-blue-50 hover:text-blue-700 transition">
+        Stack &amp; ROM
+      </button>
+      <button onclick="openDrawer('timeline')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-700 hover:bg-blue-50 hover:text-blue-700 transition">
+        Timeline
+      </button>
+      <button onclick="openDrawer('asm')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-700 hover:bg-blue-50 hover:text-blue-700 transition">
+        Assembly
+      </button>
+    </div>
+  </div>
+
+  <!-- TOP-RIGHT ZOOM / PAN / FULLSCREEN CONTROLS -->
+  <div class="fixed top-4 right-4 z-20 flex items-center gap-1 bg-white/95 backdrop-blur-md border border-slate-200 shadow-sm rounded-xl p-1">
+    <button onclick="zoomBy(1.15)" title="Zoom In" class="w-8 h-8 rounded-lg hover:bg-slate-100 text-slate-700 font-bold text-base flex items-center justify-center">+</button>
+    <button onclick="zoomBy(0.85)" title="Zoom Out" class="w-8 h-8 rounded-lg hover:bg-slate-100 text-slate-700 font-bold text-base flex items-center justify-center">−</button>
+    <button onclick="resetView()" title="Fit to Screen" class="px-2 h-8 rounded-lg hover:bg-slate-100 text-slate-700 font-semibold text-xs flex items-center justify-center">Fit</button>
+    <button onclick="toggleFullscreen()" title="Fullscreen" class="w-8 h-8 rounded-lg hover:bg-slate-100 text-slate-700 font-bold text-sm flex items-center justify-center">⛶</button>
+  </div>
+
+  <!-- BLOCK INSPECTOR TOOLTIP POPOVER -->
+  <div id="block-popover" class="hidden fixed top-20 left-4 z-30 w-80 bg-white/95 backdrop-blur-md border border-slate-200 shadow-xl rounded-2xl p-4">
+    <div class="flex items-center justify-between mb-2">
+      <h3 id="pop-title" class="text-sm font-bold text-slate-900">Block Inspector</h3>
+      <button onclick="closePopover()" class="text-slate-400 hover:text-slate-700 text-xs font-bold px-1.5 py-0.5 rounded">✕</button>
+    </div>
+    <p id="pop-desc" class="text-xs text-slate-500 mb-3"></p>
+    <div id="pop-ports" class="space-y-1 text-xs mono"></div>
+  </div>
+
+  <!-- COLLAPSIBLE RIGHT INSPECTOR DRAWER -->
+  <aside id="right-drawer" class="fixed top-16 right-4 bottom-24 z-30 w-96 max-w-[92vw] bg-white/95 backdrop-blur-md border border-slate-200 shadow-xl rounded-2xl flex flex-col overflow-hidden transition-transform duration-200 translate-x-[120%]">
+    <!-- Drawer Tabs -->
+    <div class="flex items-center justify-between px-3 pt-3 pb-2 border-b border-slate-200 bg-slate-50/80">
+      <div class="flex gap-1">
+        <button id="tab-btn-stack" onclick="switchTab('stack')" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-blue-600 text-white">Stack &amp; ROM</button>
+        <button id="tab-btn-timeline" onclick="switchTab('timeline')" class="px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-200">Timeline</button>
+        <button id="tab-btn-asm" onclick="switchTab('asm')" class="px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-200">Assembly</button>
+      </div>
+      <button onclick="closeDrawer()" class="w-7 h-7 rounded-lg hover:bg-slate-200 text-slate-500 font-bold text-xs flex items-center justify-center">✕</button>
+    </div>
+
+    <!-- TAB 1: STACK & ROM -->
+    <div id="tab-stack" class="flex-1 overflow-y-auto p-3.5 space-y-4">
+      <!-- Status Flags -->
+      <div class="grid grid-cols-3 gap-2 text-center mono text-xs">
+        <div class="p-2 rounded-xl bg-slate-50 border border-slate-200">
+          <div class="text-[10px] text-slate-500">SP / depth</div>
+          <div id="ins-sp" class="font-bold text-slate-900 text-sm">0</div>
+        </div>
+        <div class="p-2 rounded-xl bg-emerald-50 border border-emerald-200">
+          <div class="text-[10px] text-emerald-700">depth_eff</div>
+          <div id="ins-deff" class="font-bold text-emerald-800 text-sm">0</div>
+        </div>
+        <div class="p-2 rounded-xl bg-blue-50 border border-blue-200">
+          <div class="text-[10px] text-blue-700">depth_tot</div>
+          <div id="ins-dtot" class="font-bold text-blue-800 text-sm">0</div>
+        </div>
+      </div>
+
+      <!-- Status Lights -->
+      <div class="flex items-center justify-between text-[11px] mono px-1">
+        <span id="light-wt" class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 font-semibold">WT: OFF</span>
+        <span id="light-halted" class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 font-semibold">HALTED: 0</span>
+        <span id="light-error" class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 font-semibold">ERROR: 0</span>
+      </div>
+
+      <!-- 16-Slot Hardware Stack -->
+      <div>
+        <div class="flex items-center justify-between mb-1.5">
+          <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500">Hardware Stack (16×16 LIFO)</h4>
+          <span class="text-[11px] mono text-slate-400">mem[15..0]</span>
+        </div>
+        <div id="stack-slots" class="space-y-1 max-h-56 overflow-y-auto pr-1"></div>
+      </div>
+
+      <!-- ROM Program Listing -->
+      <div>
+        <div class="flex items-center justify-between mb-1.5">
+          <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500">Instruction Memory (ROM)</h4>
+          <span class="text-[11px] mono text-slate-400">Active Stages</span>
+        </div>
+        <div id="rom-list" class="space-y-1"></div>
+      </div>
+    </div>
+
+    <!-- TAB 2: TIMELINE -->
+    <div id="tab-timeline" class="hidden flex-1 overflow-auto p-3">
+      <table class="w-full text-[11px] mono border-collapse">
+        <thead>
+          <tr class="bg-slate-100 text-slate-600 text-left border-b border-slate-200">
+            <th class="p-1.5">C</th>
+            <th class="p-1.5">IF</th>
+            <th class="p-1.5">ID</th>
+            <th class="p-1.5">EX</th>
+            <th class="p-1.5">WB</th>
+            <th class="p-1.5">FSM</th>
+            <th class="p-1.5">SP</th>
+            <th class="p-1.5">TOS</th>
+          </tr>
+        </thead>
+        <tbody id="timeline-body" class="divide-y divide-slate-100"></tbody>
+      </table>
+    </div>
+
+    <!-- TAB 3: CUSTOM ASSEMBLY -->
+    <div id="tab-asm" class="hidden flex-1 flex flex-col p-3.5 gap-3 overflow-y-auto">
+      <p class="text-xs text-slate-600 leading-relaxed">
+        Write instructions (<span class="mono font-semibold">PUSH imm</span>, <span class="mono font-semibold">POP</span>, <span class="mono font-semibold">ADD</span>, <span class="mono font-semibold">SUB</span>, <span class="mono font-semibold">AND</span>, <span class="mono font-semibold">OR</span>, <span class="mono font-semibold">JMP addr</span>, <span class="mono font-semibold">JZ addr</span>, <span class="mono font-semibold">NOP</span>, <span class="mono font-semibold">HALT</span>) or 4-digit hex (e.g. <span class="mono font-semibold">7000</span> for illegal opcode).
+      </p>
+      <textarea id="asm-input" rows="8" class="w-full p-2.5 rounded-xl border border-slate-300 mono text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 bg-slate-50" spellcheck="false">PUSH 5
+PUSH 3
+ADD
+PUSH 2
+SUB
+HALT</textarea>
+      <div id="asm-error" class="hidden text-xs text-red-600 bg-red-50 border border-red-200 rounded-lg p-2 mono"></div>
+      <button onclick="loadCustomAssembly()" class="w-full py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs shadow-sm transition">
+        Assemble &amp; Load into CPU
+      </button>
+      <div>
+        <h4 class="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Hex Preview</h4>
+        <div id="asm-preview" class="mono text-[11px] bg-slate-50 border border-slate-200 rounded-xl p-2 space-y-0.5 max-h-36 overflow-y-auto"></div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- FLOATING COLLAPSIBLE BOTTOM CONTROL DOCK -->
+  <div id="bottom-dock" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-20 w-[780px] max-w-[95vw] bg-white/95 backdrop-blur-md border border-slate-200 shadow-xl rounded-2xl transition-all duration-200">
+    <!-- Collapse Handle -->
+    <button onclick="toggleDock()" class="absolute -top-3.5 left-1/2 -translate-x-1/2 w-10 h-5 bg-white border border-slate-200 rounded-full shadow-sm flex items-center justify-center text-[10px] text-slate-500 hover:text-slate-800">
+      <span id="dock-chevron">▼</span>
+    </button>
+
+    <div id="dock-content" class="px-5 py-3.5 space-y-3">
+      <!-- Top Row: Live Stage / Cycle Explanation -->
+      <div class="flex items-start gap-3">
+        <span id="dock-badge" class="shrink-0 mt-0.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold mono bg-slate-100 text-slate-700 border border-slate-200">
+          STATE: S_RESET
+        </span>
+        <p id="dock-msg" class="text-xs text-slate-700 leading-relaxed flex-1">
+          CPU reset complete. Press <strong>Next ❯</strong> or <strong>▶ Run</strong> to start executing <span class="mono font-semibold">sample_5_3</span>.
+        </p>
+      </div>
+
+      <!-- Bottom Row: Program Selector & Playback Controls -->
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+        <div class="flex items-center gap-2">
+          <label for="prog-select" class="text-[11px] font-semibold text-slate-500 uppercase tracking-wide">Program</label>
+          <select id="prog-select" onchange="selectProgram(this.value)" class="text-xs font-semibold text-slate-800 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <option value="sample_5_3">1. sample_5_3 (5+3-2 = 6)</option>
+            <option value="push4">2. push4 (0 Stalls)</option>
+            <option value="push_add">3. push_add (Write-Through + 1 Stall)</option>
+            <option value="jz_taken">4. jz_taken (Branch Flush)</option>
+            <option value="jz_not_taken">5. jz_not_taken</option>
+            <option value="empty_add">6. empty_add (Underflow ERROR)</option>
+            <option value="full_push">7. full_push (Overflow ERROR + Freeze)</option>
+            <option value="custom">8. Custom Assembly</option>
+          </select>
+        </div>
+
+        <div class="flex items-center gap-1.5">
+          <button id="btn-prev" onclick="stepPrev()" class="px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold disabled:opacity-40 transition">
+            ❮ Prev
+          </button>
+          <button id="btn-next" onclick="stepNext()" class="px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-sm transition">
+            Next ❯
+          </button>
+          <button id="btn-run" onclick="toggleRun()" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition">
+            ▶ Run
+          </button>
+          <button id="btn-speed" onclick="cycleSpeed()" class="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-semibold mono transition">
+            1x
+          </button>
+          <button onclick="resetCPU()" class="px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 text-slate-700 text-xs font-semibold transition">
+            Reset
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. CONSTANTS & ISA DEFINITIONS (Exact match to rtl/defs.vh)
+    // =========================================================================
+    const OP = {
+      NOP: 0x0, PUSH: 0x1, POP: 0x2, ADD: 0x3, SUB: 0x4,
+      AND: 0x5, OR: 0x6, DUP: 0x7, SWAP: 0x8, JMP: 0x9, JZ: 0xA, HALT: 0xF
+    };
+    const ALU_OP = {
+      ADD: 0, SUB: 1, AND: 2, OR: 3, PASS_IMM: 4, PASS_TOS: 5
+    };
+    const ALU_NAME = ['ADD', 'SUB', 'AND', 'OR', 'PASS_IMM', 'PASS_TOS'];
+
+    const STACK_OP = { NONE: 0, PUSH: 1, POP1: 2, REPLACE2: 3 };
+    const STACK_NAME = ['NONE', 'PUSH', 'POP1', 'REPLACE2'];
+
+    const FSM = {
+      S_RESET: 0, S_RUN: 1, S_STALL: 2, S_FLUSH: 3, S_DRAIN: 4, S_HALTED: 5, S_ERROR: 6
+    };
+    const FSM_NAME = ['S_RESET', 'S_RUN', 'S_STALL', 'S_FLUSH', 'S_DRAIN', 'S_HALTED', 'S_ERROR'];
+
+    const FSM_COLORS = {
+      0: { bg: '#e2e8f0', text: '#334155', hex: '#64748b' }, // S_RESET
+      1: { bg: '#dbeafe', text: '#1d4ed8', hex: '#2563eb' }, // S_RUN
+      2: { bg: '#fef3c7', text: '#b45309', hex: '#d97706' }, // S_STALL
+      3: { bg: '#f3e8ff', text: '#7e22ce', hex: '#9333ea' }, // S_FLUSH
+      4: { bg: '#ccfbf1', text: '#0f766e', hex: '#0d9488' }, // S_DRAIN
+      5: { bg: '#d1fae5', text: '#047857', hex: '#059669' }, // S_HALTED
+      6: { bg: '#fee2e2', text: '#b91c1c', hex: '#dc2626' }  // S_ERROR
+    };
+
+    // =========================================================================
+    // 2. BUILT-IN TEST PROGRAMS (Matching prog/*.hex exactly)
+    // =========================================================================
+    const PROGRAMS = {
+      sample_5_3: [0x1005, 0x1003, 0x3000, 0x1002, 0x4000, 0xF000],
+      push4: [0x1001, 0x1002, 0x1003, 0x1004, 0xF000],
+      push_add: [0x1005, 0x1003, 0x3000, 0xF000],
+      jz_taken: [0x1000, 0xA004, 0x1007, 0x1007, 0x1001, 0xF000],
+      jz_not_taken: [0x1001, 0xA004, 0x1007, 0xF000, 0x1009, 0xF000],
+      empty_add: [0x3000, 0xF000],
+      full_push: [
+        0x1001, 0x1002, 0x1003, 0x1004, 0x1005, 0x1006, 0x1007, 0x1008,
+        0x1009, 0x100A, 0x100B, 0x100C, 0x100D, 0x100E, 0x100F, 0x1010,
+        0x1011, 0xF000
+      ],
+      custom: [0x1005, 0x1003, 0x3000, 0x1002, 0x4000, 0xF000]
+    };
+
+    // Disassemble 16-bit instruction to readable string
+    function disasm(instr) {
+      const op = (instr >> 12) & 0xF;
+      const imm = instr & 0xFF;
+      const simm = (imm & 0x80) ? (imm - 256) : imm;
+      switch (op) {
+        case OP.NOP:  return 'NOP';
+        case OP.PUSH: return `PUSH ${simm}`;
+        case OP.POP:  return 'POP';
+        case OP.ADD:  return 'ADD';
+        case OP.SUB:  return 'SUB';
+        case OP.AND:  return 'AND';
+        case OP.OR:   return 'OR';
+        case OP.DUP:  return 'DUP (ILL)';
+        case OP.SWAP: return 'SWAP (ILL)';
+        case OP.JMP:  return `JMP ${imm}`;
+        case OP.JZ:   return `JZ ${imm}`;
+        case OP.HALT: return 'HALT';
+        default:      return `ILL 0x${instr.toString(16).toUpperCase().padStart(4,'0')}`;
+      }
+    }
+
+    function toSigned16(v) {
+      v = v & 0xFFFF;
+      return (v & 0x8000) ? (v - 65536) : v;
+    }
+
+    // =========================================================================
+    // 3. CYCLE-ACCURATE VERILOG RTL SIMULATION ENGINE
+    // =========================================================================
+    let currentProgKey = 'sample_5_3';
+    let rom = new Uint16Array(256);
+    let state = null;
+    let history = [];
+    let timeline = [];
+    let autoTimer = null;
+    const SPEEDS = [1000, 500, 1800];
+    const SPEED_LABELS = ['1x', '2x', '0.5x'];
+    let speedIdx = 0;
+
+    function loadRom(words) {
+      rom.fill(0);
+      for (let i = 0; i < Math.min(words.length, 256); i++) {
+        rom[i] = words[i] & 0xFFFF;
+      }
+    }
+
+    function createResetState() {
+      return {
+        fsm_state: FSM.S_RESET,
+        pc: 0,
+        id_valid: false,
+        id_instr: 0,
+        id_pc: 0,
+        ex_valid: false,
+        ex_alu_op: ALU_OP.ADD,
+        ex_stack_op: STACK_OP.NONE,
+        ex_is_jmp: false,
+        ex_is_jz: false,
+        ex_tos: 0,
+        ex_nos: 0,
+        ex_imm: 0,
+        ex_label: 'BUBBLE',
+        ex_pc: -1,
+        wb_valid: false,
+        wb_alu_result: 0,
+        wb_stack_op: STACK_OP.NONE,
+        wb_label: 'BUBBLE',
+        wb_pc: -1,
+        sp: 0,
+        mem: new Array(16).fill(0),
+        cycles: 0,
+        retired: 0,
+        stalls: 0
+      };
+    }
+
+    // Decoder (combinational)
+    function decodeOpcode(opcode) {
+      let dec = {
+        alu_op: ALU_OP.ADD,
+        stack_op: STACK_OP.NONE,
+        uses_stack: false,
+        writes_stack: false,
+        is_branch: false,
+        is_jmp: false,
+        is_jz: false,
+        is_halt: false,
+        min_depth: 0,
+        illegal_op: false
+      };
+      switch (opcode) {
+        case OP.NOP:
+          break;
+        case OP.PUSH:
+          dec.alu_op = ALU_OP.PASS_IMM;
+          dec.stack_op = STACK_OP.PUSH;
+          dec.writes_stack = true;
+          break;
+        case OP.POP:
+          dec.stack_op = STACK_OP.POP1;
+          dec.writes_stack = true;
+          dec.min_depth = 1;
+          break;
+        case OP.ADD:
+          dec.alu_op = ALU_OP.ADD;
+          dec.stack_op = STACK_OP.REPLACE2;
+          dec.uses_stack = true;
+          dec.writes_stack = true;
+          dec.min_depth = 2;
+          break;
+        case OP.SUB:
+          dec.alu_op = ALU_OP.SUB;
+          dec.stack_op = STACK_OP.REPLACE2;
+          dec.uses_stack = true;
+          dec.writes_stack = true;
+          dec.min_depth = 2;
+          break;
+        case OP.AND:
+          dec.alu_op = ALU_OP.AND;
+          dec.stack_op = STACK_OP.REPLACE2;
+          dec.uses_stack = true;
+          dec.writes_stack = true;
+          dec.min_depth = 2;
+          break;
+        case OP.OR:
+          dec.alu_op = ALU_OP.OR;
+          dec.stack_op = STACK_OP.REPLACE2;
+          dec.uses_stack = true;
+          dec.writes_stack = true;
+          dec.min_depth = 2;
+          break;
+        case OP.JMP:
+          dec.is_branch = true;
+          dec.is_jmp = true;
+          break;
+        case OP.JZ:
+          dec.alu_op = ALU_OP.PASS_TOS;
+          dec.stack_op = STACK_OP.POP1;
+          dec.uses_stack = true;
+          dec.writes_stack = true;
+          dec.is_branch = true;
+          dec.is_jz = true;
+          dec.min_depth = 1;
+          break;
+        case OP.HALT:
+          dec.is_halt = true;
+          break;
+        default:
+          dec.illegal_op = true;
+          break;
+      }
+      return dec;
+    }
+
+    // Full combinational evaluation before posedge clk
+    function evalComb(s) {
+      const fetched_instr = rom[s.pc & 0xFF];
+      const id_opcode = (s.id_instr >> 12) & 0xF;
+      const dec = decodeOpcode(id_opcode);
+
+      // 1. Hardware Stack (with Write-Through)
+      const stack_freeze = (s.fsm_state === FSM.S_ERROR);
+      const do_op = s.wb_valid && !stack_freeze;
+      const want_push = do_op && (s.wb_stack_op === STACK_OP.PUSH);
+      const want_pop1 = do_op && (s.wb_stack_op === STACK_OP.POP1);
+      const want_replace2 = do_op && (s.wb_stack_op === STACK_OP.REPLACE2);
+
+      const empty = (s.sp === 0);
+      const full = (s.sp === 16);
+      const wb_overflow_err = want_push && full;
+      const wb_underflow_err = (want_pop1 && s.sp < 1) || (want_replace2 && s.sp < 2);
+
+      const do_push = want_push && !wb_overflow_err;
+      const do_pop1 = want_pop1 && !wb_underflow_err;
+      const do_replace2 = want_replace2 && !wb_underflow_err;
+
+      const mem_tos = s.sp >= 1 ? s.mem[s.sp - 1] : 0;
+      const mem_nos = s.sp >= 2 ? s.mem[s.sp - 2] : 0;
+      const mem_nn  = s.sp >= 3 ? s.mem[s.sp - 3] : 0;
+
+      let tos = mem_tos;
+      let nos = mem_nos;
+      let stack_depth_eff = s.sp;
+      let write_through_active = false;
+
+      if (do_push) {
+        tos = s.wb_alu_result;
+        nos = mem_tos;
+        stack_depth_eff = s.sp + 1;
+        write_through_active = true;
+      } else if (do_pop1) {
+        tos = mem_nos;
+        nos = mem_nn;
+        stack_depth_eff = s.sp - 1;
+        write_through_active = true;
+      } else if (do_replace2) {
+        tos = s.wb_alu_result;
+        nos = mem_nn;
+        stack_depth_eff = s.sp - 1;
+        write_through_active = true;
+      }
+
+      // Top-level EX-adjusted depth_eff_total
+      const ex_inc = s.ex_valid && (s.ex_stack_op === STACK_OP.PUSH);
+      const ex_dec = s.ex_valid && (s.ex_stack_op === STACK_OP.POP1 || s.ex_stack_op === STACK_OP.REPLACE2);
+      const depth_eff_total = ex_inc
+        ? (stack_depth_eff + 1)
+        : (ex_dec && stack_depth_eff !== 0 ? stack_depth_eff - 1 : stack_depth_eff);
+
+      // 2. EX Stage (ALU & Branch Unit)
+      const imm_sext = (s.ex_imm & 0x80) ? (0xFF00 | s.ex_imm) : s.ex_imm;
+      let alu_result = 0;
+      switch (s.ex_alu_op) {
+        case ALU_OP.ADD:      alu_result = (s.ex_nos + s.ex_tos) & 0xFFFF; break;
+        case ALU_OP.SUB:      alu_result = (s.ex_nos - s.ex_tos) & 0xFFFF; break;
+        case ALU_OP.AND:      alu_result = (s.ex_nos & s.ex_tos) & 0xFFFF; break;
+        case ALU_OP.OR:       alu_result = (s.ex_nos | s.ex_tos) & 0xFFFF; break;
+        case ALU_OP.PASS_IMM: alu_result = imm_sext & 0xFFFF; break;
+        case ALU_OP.PASS_TOS: alu_result = s.ex_tos & 0xFFFF; break;
+      }
+      const branch_taken = s.ex_valid && (s.ex_is_jmp || (s.ex_is_jz && s.ex_tos === 0));
+      const branch_addr = s.ex_imm & 0xFF;
+
+      // 3. Control Unit (Hybrid Mealy/Moore 7-State FSM)
+      const ex_writes_stack = s.ex_valid && (s.ex_stack_op !== STACK_OP.NONE);
+      const hazard = s.id_valid && dec.uses_stack && ex_writes_stack;
+      const id_underflow = s.id_valid && (depth_eff_total < dec.min_depth);
+      const id_overflow = s.id_valid && (dec.stack_op === STACK_OP.PUSH) && (depth_eff_total >= 16);
+      const id_error = !branch_taken && (dec.illegal_op || id_underflow || id_overflow);
+      const wb_error = wb_underflow_err || wb_overflow_err;
+      const error_event = wb_error || id_error;
+      const halt_req = s.id_valid && dec.is_halt;
+      const pipe_empty = !s.ex_valid && !s.wb_valid;
+
+      let pc_en = false, pc_load = false, ifid_en = false;
+      let ifid_flush = false, idex_flush = false, exwb_flush = false;
+      let halted = false, error = false;
+      let next_state = s.fsm_state;
+
+      if (s.fsm_state === FSM.S_RESET) {
+        ifid_flush = true; idex_flush = true; exwb_flush = true;
+        next_state = FSM.S_RUN;
+      } else if (s.fsm_state === FSM.S_RUN || s.fsm_state === FSM.S_STALL || s.fsm_state === FSM.S_FLUSH) {
+        if (error_event) {
+          ifid_flush = true; idex_flush = true; exwb_flush = true;
+          error = true;
+          next_state = FSM.S_ERROR;
+        } else if (branch_taken) {
+          pc_en = true; pc_load = true;
+          ifid_flush = true; idex_flush = true;
+          next_state = FSM.S_FLUSH;
+        } else if (hazard) {
+          idex_flush = true;
+          next_state = FSM.S_STALL;
+        } else if (halt_req) {
+          ifid_flush = true; idex_flush = true;
+          next_state = pipe_empty ? FSM.S_HALTED : FSM.S_DRAIN;
+        } else {
+          pc_en = true; ifid_en = true;
+          next_state = FSM.S_RUN;
+        }
+      } else if (s.fsm_state === FSM.S_DRAIN) {
+        if (wb_error) {
+          error = true;
+          ifid_flush = true; idex_flush = true; exwb_flush = true;
+          next_state = FSM.S_ERROR;
+        } else if (branch_taken) {
+          pc_en = true; pc_load = true;
+          ifid_flush = true; idex_flush = true;
+          next_state = FSM.S_FLUSH;
+        } else if (pipe_empty) {
+          ifid_flush = true; idex_flush = true;
+          next_state = FSM.S_HALTED;
+        } else {
+          ifid_flush = true; idex_flush = true;
+          next_state = FSM.S_DRAIN;
+        }
+      } else if (s.fsm_state === FSM.S_HALTED) {
+        halted = true;
+        next_state = FSM.S_HALTED;
+      } else if (s.fsm_state === FSM.S_ERROR) {
+        error = true;
+        ifid_flush = true; idex_flush = true; exwb_flush = true;
+        next_state = FSM.S_ERROR;
+      }
+
+      return {
+        fetched_instr, dec, stack_freeze, empty, full,
+        wb_overflow_err, wb_underflow_err, do_push, do_pop1, do_replace2,
+        tos, nos, stack_depth_eff, depth_eff_total, write_through_active,
+        alu_result, branch_taken, branch_addr,
+        hazard, id_underflow, id_overflow, id_error, wb_error, error_event, halt_req,
+        pc_en, pc_load, ifid_en, ifid_flush, idex_flush, exwb_flush,
+        halted, error, next_state
+      };
+    }
+
+    // Sequential Clock Step (posedge clk)
+    function stepNext() {
+      const c = evalComb(state);
+      // Save deep snapshot for Prev
+      history.push(JSON.parse(JSON.stringify(state)));
+      if (history.length > 200) history.shift();
+
+      // Log timeline row for current cycle before advancing
+      timeline.push({
+        cycle: state.cycles,
+        ifStr: (state.fsm_state === FSM.S_HALTED || state.fsm_state === FSM.S_ERROR || state.fsm_state === FSM.S_DRAIN) ? '—' : disasm(c.fetched_instr),
+        idStr: state.id_valid ? disasm(state.id_instr) : 'BUBBLE',
+        exStr: state.ex_valid ? state.ex_label : 'BUBBLE',
+        wbStr: state.wb_valid ? state.wb_label : 'BUBBLE',
+        fsm: FSM_NAME[state.fsm_state],
+        sp: state.sp,
+        deff: c.stack_depth_eff,
+        tos: toSigned16(c.tos),
+        wt: c.write_through_active,
+        err: c.error
+      });
+
+      const next = JSON.parse(JSON.stringify(state));
+
+      // 1. Counters
+      if (!c.halted && !c.error) {
+        next.cycles += 1;
+        if (state.wb_valid && !c.stack_freeze) {
+          next.retired += 1;
+        }
+      }
+      if (state.fsm_state === FSM.S_STALL) {
+        next.stalls += 1;
+      }
+
+      // 2. Hardware Stack sequential update
+      if (!c.stack_freeze) {
+        if (c.do_push) {
+          next.mem[state.sp] = state.wb_alu_result;
+          next.sp = state.sp + 1;
+        } else if (c.do_pop1) {
+          next.sp = state.sp - 1;
+        } else if (c.do_replace2) {
+          next.mem[state.sp - 2] = state.wb_alu_result;
+          next.sp = state.sp - 1;
+        }
+      }
+
+      // 3. EX/WB Register
+      if (c.exwb_flush) {
+        next.wb_valid = false;
+        next.wb_alu_result = 0;
+        next.wb_stack_op = STACK_OP.NONE;
+        next.wb_label = 'BUBBLE';
+        next.wb_pc = -1;
+      } else {
+        next.wb_valid = state.ex_valid;
+        next.wb_alu_result = c.alu_result;
+        next.wb_stack_op = state.ex_stack_op;
+        next.wb_label = state.ex_valid ? state.ex_label : 'BUBBLE';
+        next.wb_pc = state.ex_valid ? state.ex_pc : -1;
+      }
+
+      // 4. ID/EX Register
+      if (c.idex_flush || !state.id_valid) {
+        next.ex_valid = false;
+        next.ex_alu_op = ALU_OP.ADD;
+        next.ex_stack_op = STACK_OP.NONE;
+        next.ex_is_jmp = false;
+        next.ex_is_jz = false;
+        next.ex_tos = 0;
+        next.ex_nos = 0;
+        next.ex_imm = 0;
+        next.ex_label = 'BUBBLE';
+        next.ex_pc = -1;
+      } else {
+        next.ex_valid = true;
+        next.ex_alu_op = c.dec.alu_op;
+        next.ex_stack_op = c.dec.stack_op;
+        next.ex_is_jmp = c.dec.is_jmp;
+        next.ex_is_jz = c.dec.is_jz;
+        next.ex_tos = c.tos;
+        next.ex_nos = c.nos;
+        next.ex_imm = state.id_instr & 0xFF;
+        next.ex_label = disasm(state.id_instr);
+        next.ex_pc = state.id_pc;
+      }
+
+      // 5. IF/ID Register
+      if (c.ifid_flush) {
+        next.id_valid = false;
+        next.id_instr = 0;
+        next.id_pc = -1;
+      } else if (c.ifid_en) {
+        next.id_valid = true;
+        next.id_instr = c.fetched_instr;
+        next.id_pc = state.pc;
+      }
+
+      // 6. PC
+      if (c.pc_load) {
+        next.pc = c.branch_addr;
+      } else if (c.pc_en) {
+        next.pc = (state.pc + 1) & 0xFF;
+      }
+
+      // 7. FSM State
+      next.fsm_state = c.next_state;
+
+      state = next;
+      renderAll();
+
+      // Stop auto-run if halted or error
+      if ((state.fsm_state === FSM.S_HALTED || state.fsm_state === FSM.S_ERROR) && autoTimer) {
+        toggleRun();
+      }
+    }
+
+    function stepPrev() {
+      if (history.length === 0) return;
+      state = history.pop();
+      timeline.pop();
+      renderAll();
+    }
+
+    function resetCPU() {
+      if (autoTimer) toggleRun();
+      history = [];
+      timeline = [];
+      state = createResetState();
+      renderAll();
+    }
+
+    function selectProgram(key) {
+      currentProgKey = key;
+      if (key === 'custom') {
+        openDrawer('asm');
+      }
+      loadRom(PROGRAMS[key]);
+      resetCPU();
+    }
+
+    function toggleRun() {
+      const btn = document.getElementById('btn-run');
+      if (autoTimer) {
+        clearInterval(autoTimer);
+        autoTimer = null;
+        btn.textContent = '▶ Run';
+        btn.classList.replace('bg-amber-600', 'bg-emerald-600');
+        btn.classList.replace('hover:bg-amber-700', 'hover:bg-emerald-700');
+      } else {
+        autoTimer = setInterval(stepNext, SPEEDS[speedIdx]);
+        btn.textContent = '⏸ Pause';
+        btn.classList.replace('bg-emerald-600', 'bg-amber-600');
+        btn.classList.replace('hover:bg-emerald-700', 'hover:bg-amber-700');
+      }
+    }
+
+    function cycleSpeed() {
+      speedIdx = (speedIdx + 1) % SPEEDS.length;
+      document.getElementById('btn-speed').textContent = SPEED_LABELS[speedIdx];
+      if (autoTimer) {
+        clearInterval(autoTimer);
+        autoTimer = setInterval(stepNext, SPEEDS[speedIdx]);
+      }
+    }
+
+    // =========================================================================
+    // 4. UI & SVG RENDERING
+    // =========================================================================
+    function setStagePill(id, text, type) {
+      const g = document.getElementById(id);
+      const rect = g.querySelector('rect');
+      const txt = g.querySelector('text');
+      txt.textContent = text;
+      const styles = {
+        active: { fill: '#eff6ff', stroke: '#3b82f6', text: '#1d4ed8' },
+        bubble: { fill: '#f1f5f9', stroke: '#94a3b8', text: '#64748b' },
+        stall:  { fill: '#fef3c7', stroke: '#d97706', text: '#b45309' },
+        flush:  { fill: '#f3e8ff', stroke: '#9333ea', text: '#7e22ce' },
+        wt:     { fill: '#d1fae5', stroke: '#059669', text: '#065f46' },
+        err:    { fill: '#fee2e2', stroke: '#dc2626', text: '#991b1b' }
+      }[type] || { fill: '#f1f5f9', stroke: '#94a3b8', text: '#475569' };
+      rect.setAttribute('fill', styles.fill);
+      rect.setAttribute('stroke', styles.stroke);
+      txt.setAttribute('fill', styles.text);
+    }
+
+    function setWireClass(id, cls, marker) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.setAttribute('class', cls);
+      if (marker) el.setAttribute('marker-end', `url(#${marker})`);
+    }
+
+    function buildExplanation(s, c) {
+      if (s.fsm_state === FSM.S_RESET) {
+        return `CPU in <strong>S_RESET</strong>. All pipeline registers flushed, SP=0, PC=0. Press <strong>Next ❯</strong> to enter S_RUN.`;
+      }
+      if (s.fsm_state === FSM.S_HALTED) {
+        const cpi = s.retired > 0 ? (s.cycles / s.retired).toFixed(2) : '—';
+        return `<strong>HALTED!</strong> Program finished in <strong>${s.cycles} cycles</strong> (${s.retired} retired, CPI ${cpi}). Final stack top = <strong>${toSigned16(c.tos)}</strong>, depth = <strong>${s.sp}</strong>.`;
+      }
+      if (s.fsm_state === FSM.S_ERROR) {
+        return `<strong>STICKY ERROR STATE:</strong> Hardware Stack is <strong>FROZEN</strong> (<span class="mono">stack_freeze=1</span>) at depth=${s.sp}. Only Reset clears this state.`;
+      }
+      if (c.error_event) {
+        const reason = c.id_overflow ? `Stack Overflow (17th PUSH, depth_eff_total=${c.depth_eff_total})`
+          : c.id_underflow ? `Stack Underflow (${disasm(s.id_instr)} needs ${c.dec.min_depth}, depth_eff_total=${c.depth_eff_total})`
+          : c.dec.illegal_op ? `Illegal Opcode (${disasm(s.id_instr)})`
+          : `WB Stack Fault`;
+        return `<strong>ERROR DETECTED:</strong> ${reason}. FSM transitions to <strong>S_ERROR</strong> and flushes pipeline.`;
+      }
+      if (c.branch_taken) {
+        return `<strong>BRANCH TAKEN:</strong> ${s.ex_label} in EX jumps to <span class="mono">PC=0x${c.branch_addr.toString(16).toUpperCase().padStart(2,'0')}</span>. FSM asserts <strong>S_FLUSH</strong> (ifid_flush=1, idex_flush=1).`;
+      }
+      if (c.hazard) {
+        const wtNote = c.write_through_active ? ` Meanwhile WB Write-Through forwards TOS=${toSigned16(c.tos)}, NOS=${toSigned16(c.nos)}.` : '';
+        return `<strong>HAZARD DETECTED:</strong> ${disasm(s.id_instr)} in ID reads stack while ${s.ex_label} in EX writes stack. Mealy FSM asserts <strong>1-cycle STALL</strong> (pc_en=0, ifid_en=0, idex_flush=1).${wtNote}`;
+      }
+      if (c.write_through_active) {
+        return `<strong>WRITE-THROUGH ACTIVE:</strong> ${s.wb_label} in WB forwards <span class="mono">TOS=${toSigned16(c.tos)}</span>, <span class="mono">NOS=${toSigned16(c.nos)}</span>, <span class="mono">depth_eff=${c.stack_depth_eff}</span> combinationally to ID in the same cycle!`;
+      }
+      if (s.fsm_state === FSM.S_DRAIN || c.halt_req) {
+        return `<strong>DRAINING PIPELINE:</strong> HALT decoded. Stopping new fetches while in-flight instructions complete in EX/WB.`;
+      }
+      return `<strong>Normal Execution (S_RUN):</strong> Fetching <span class="mono">${disasm(c.fetched_instr)}</span> at PC=${s.pc}. Pipeline flowing at 1 instruction/cycle.`;
+    }
+
+    function renderAll() {
+      const c = evalComb(state);
+      const fsmCol = FSM_COLORS[state.fsm_state];
+
+      // Header Metrics
+      document.getElementById('hdr-cycle').textContent = state.cycles;
+      document.getElementById('hdr-retired').textContent = state.retired;
+      document.getElementById('hdr-cpi').textContent = state.retired > 0 ? (state.cycles / state.retired).toFixed(2) : '—';
+      const hdrFsm = document.getElementById('hdr-fsm');
+      hdrFsm.textContent = FSM_NAME[state.fsm_state];
+      hdrFsm.style.backgroundColor = fsmCol.bg;
+      hdrFsm.style.color = fsmCol.text;
+
+      // Dock
+      const dockBadge = document.getElementById('dock-badge');
+      dockBadge.textContent = `STATE: ${FSM_NAME[state.fsm_state]}`;
+      dockBadge.style.backgroundColor = fsmCol.bg;
+      dockBadge.style.color = fsmCol.text;
+      dockBadge.style.borderColor = fsmCol.hex;
+      document.getElementById('dock-msg').innerHTML = buildExplanation(state, c);
+      document.getElementById('btn-prev').disabled = (history.length === 0);
+
+      // Stage Pills
+      const ifActive = state.fsm_state !== FSM.S_HALTED && state.fsm_state !== FSM.S_ERROR && state.fsm_state !== FSM.S_DRAIN;
+      setStagePill('pill-if', ifActive ? disasm(c.fetched_instr) : 'IDLE', ifActive ? 'active' : 'bubble');
+      setStagePill('pill-id', state.id_valid ? disasm(state.id_instr) : 'BUBBLE',
+        c.error_event ? 'err' : c.hazard ? 'stall' : state.id_valid ? 'active' : 'bubble');
+      setStagePill('pill-ex', state.ex_valid ? state.ex_label : 'BUBBLE',
+        c.branch_taken ? 'flush' : state.ex_valid ? 'active' : 'bubble');
+      setStagePill('pill-wb', state.wb_valid ? state.wb_label : 'BUBBLE',
+        c.stack_freeze ? 'err' : c.write_through_active ? 'wt' : state.wb_valid ? 'active' : 'bubble');
+
+      // Pipeline Register Glows
+      const ifidBox = document.getElementById('reg-ifid-box');
+      const idexBox = document.getElementById('reg-idex-box');
+      const exwbBox = document.getElementById('reg-exwb-box');
+      ifidBox.setAttribute('class', c.ifid_flush ? 'pipe-reg pipe-reg-flush' : (!c.ifid_en && state.fsm_state === FSM.S_STALL) ? 'pipe-reg pipe-reg-stall' : 'pipe-reg');
+      idexBox.setAttribute('class', c.idex_flush ? (c.hazard ? 'pipe-reg pipe-reg-stall' : 'pipe-reg pipe-reg-flush') : 'pipe-reg');
+      exwbBox.setAttribute('class', c.exwb_flush ? 'pipe-reg pipe-reg-flush' : 'pipe-reg');
+
+      // Control Unit Badge
+      document.getElementById('ctrl-fsm-bg').setAttribute('fill', fsmCol.hex);
+      document.getElementById('ctrl-fsm-txt').textContent = FSM_NAME[state.fsm_state];
+      document.getElementById('ctrl-haz-txt').textContent = `haz:${c.hazard?1:0} br:${c.branch_taken?1:0}`;
+
+      // ALU & Branch Unit
+      document.getElementById('alu-op-badge').textContent = state.ex_valid ? ALU_NAME[state.ex_alu_op] : 'IDLE';
+      const brTxt = document.getElementById('br-status-txt');
+      brTxt.textContent = `taken = ${c.branch_taken ? 1 : 0}`;
+      brTxt.setAttribute('fill', c.branch_taken ? '#9333ea' : '#475569');
+
+      // Hardware Stack Box
+      const stkBox = document.getElementById('blk-stack-box');
+      stkBox.setAttribute('class', c.stack_freeze ? 'block-box stack-frozen' : c.write_through_active ? 'block-box stack-wt-glow' : 'block-box');
+      document.getElementById('stk-sp-val').textContent = state.sp;
+      document.getElementById('stk-deff-val').textContent = c.stack_depth_eff;
+      document.getElementById('stk-tosnos-val').textContent = `${toSigned16(c.tos)} / ${toSigned16(c.nos)}`;
+      document.getElementById('stk-op-val').textContent = state.wb_valid ? STACK_NAME[state.wb_stack_op] : 'NONE';
+
+      const wtBg = document.getElementById('stk-flag-wt-bg');
+      const wtTxt = document.getElementById('stk-flag-wt-txt');
+      wtBg.setAttribute('fill', c.write_through_active ? '#d1fae5' : '#f1f5f9');
+      wtTxt.setAttribute('fill', c.write_through_active ? '#065f46' : '#64748b');
+      wtTxt.textContent = c.write_through_active ? 'WT: ON' : 'WT: OFF';
+
+      const frzBg = document.getElementById('stk-flag-frz-bg');
+      const frzTxt = document.getElementById('stk-flag-frz-txt');
+      frzBg.setAttribute('fill', c.stack_freeze ? '#fee2e2' : '#f1f5f9');
+      frzTxt.setAttribute('fill', c.stack_freeze ? '#991b1b' : '#64748b');
+      frzTxt.textContent = c.stack_freeze ? 'FROZEN' : 'UNLOCKED';
+
+      document.getElementById('stk-flags-txt').textContent = `empty:${c.empty?1:0} full:${c.full?1:0} err:${c.error?1:0}`;
+
+      // Live Callout Pills
+      document.getElementById('tag-pc-txt').textContent = `PC:0x${state.pc.toString(16).toUpperCase().padStart(2,'0')}`;
+      document.getElementById('tag-instr-txt').textContent = `0x${c.fetched_instr.toString(16).toUpperCase().padStart(4,'0')}`;
+      document.getElementById('tag-deff-tot-txt').textContent = `depth_tot: ${c.depth_eff_total}`;
+      document.getElementById('tag-alu-txt').textContent = `ALU: ${toSigned16(c.alu_result)}`;
+      document.getElementById('tag-wt-txt').textContent = `TOS: ${toSigned16(c.tos)} | NOS: ${toSigned16(c.nos)}`;
+
+      const tagWt = document.getElementById('tag-wt');
+      tagWt.setAttribute('class', c.write_through_active ? 'val-pill-wt' : '');
+
+      // Dynamic Wire Highlights
+      setWireClass('w-pc-load', c.pc_load ? 'wire-ctrl wire-branch' : 'wire-ctrl', c.pc_load ? 'arrow-pur' : 'arrow-blu');
+      setWireClass('w-pc-en', c.pc_en ? 'wire-ctrl wire-active-ctrl' : 'wire-ctrl', 'arrow-blu');
+      setWireClass('w-ifid-ctrl', c.ifid_flush ? 'wire-ctrl wire-error' : c.ifid_en ? 'wire-ctrl wire-active-ctrl' : 'wire-ctrl', c.ifid_flush ? 'arrow-red' : 'arrow-blu');
+      setWireClass('w-idex-flush', c.idex_flush ? 'wire-ctrl wire-error' : 'wire-ctrl', c.idex_flush ? 'arrow-red' : 'arrow-blu');
+      setWireClass('w-exwb-flush', c.exwb_flush ? 'wire-ctrl wire-error' : 'wire-ctrl', c.exwb_flush ? 'arrow-red' : 'arrow-blu');
+      setWireClass('w-stack-freeze', c.stack_freeze ? 'wire-ctrl wire-error' : 'wire-ctrl', c.stack_freeze ? 'arrow-red' : 'arrow-blu');
+
+      setWireClass('w-branch-taken', c.branch_taken ? 'wire-ctrl wire-branch' : 'wire-ctrl', c.branch_taken ? 'arrow-pur' : 'arrow-blu');
+      setWireClass('w-branch-addr', c.branch_taken ? 'wire-data wire-branch' : 'wire-data', c.branch_taken ? 'arrow-pur' : 'arrow-blk');
+
+      setWireClass('w-wt-tos', c.write_through_active ? 'wire-data wire-wt' : 'wire-data', c.write_through_active ? 'arrow-grn' : 'arrow-blk');
+      setWireClass('w-wt-nos', c.write_through_active ? 'wire-data wire-wt' : 'wire-data', c.write_through_active ? 'arrow-grn' : 'arrow-blk');
+      document.getElementById('wt-bus-label').setAttribute('fill', c.write_through_active ? '#059669' : '#0f172a');
+
+      // Update Right Drawer
+      renderInspector(c);
+    }
+
+    function renderInspector(c) {
+      document.getElementById('ins-sp').textContent = state.sp;
+      document.getElementById('ins-deff').textContent = c.stack_depth_eff;
+      document.getElementById('ins-dtot').textContent = c.depth_eff_total;
+
+      const lWt = document.getElementById('light-wt');
+      lWt.textContent = c.write_through_active ? 'WT: ACTIVE' : 'WT: OFF';
+      lWt.className = c.write_through_active
+        ? 'px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold'
+        : 'px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 font-semibold';
+
+      const lHalt = document.getElementById('light-halted');
+      lHalt.textContent = `HALTED: ${c.halted ? 1 : 0}`;
+      lHalt.className = c.halted
+        ? 'px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold'
+        : 'px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 font-semibold';
+
+      const lErr = document.getElementById('light-error');
+      lErr.textContent = `ERROR: ${c.error ? 1 : 0}`;
+      lErr.className = c.error
+        ? 'px-2 py-0.5 rounded-full bg-red-100 text-red-700 font-bold'
+        : 'px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 font-semibold';
+
+      // Stack 16 slots (15 down to 0)
+      const slotsEl = document.getElementById('stack-slots');
+      let html = '';
+      for (let i = 15; i >= 0; i--) {
+        const isSP = (i === state.sp);
+        const isTOS = (state.sp >= 1 && i === state.sp - 1);
+        const isNOS = (state.sp >= 2 && i === state.sp - 2);
+        const occupied = (i < state.sp);
+        let rowCls = occupied ? 'bg-blue-50/70 border-blue-200 text-slate-900' : 'bg-slate-50/50 border-slate-100 text-slate-400';
+        if (isTOS) rowCls = 'bg-blue-600 border-blue-700 text-white font-bold';
+        else if (isNOS) rowCls = 'bg-blue-100 border-blue-300 text-blue-950 font-semibold';
+        const badge = isSP ? '<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold">← SP</span>'
+          : isTOS ? '<span class="px-1.5 py-0.5 rounded bg-white/20 text-white text-[10px] font-bold">TOS</span>'
+          : isNOS ? '<span class="px-1.5 py-0.5 rounded bg-blue-200 text-blue-900 text-[10px] font-bold">NOS</span>' : '';
+        html += `<div class="flex items-center justify-between px-2.5 py-1 rounded-lg border text-xs mono ${rowCls}">
+          <span>mem[${i.toString().padStart(2,'0')}]</span>
+          <div class="flex items-center gap-2">
+            <span>${occupied ? toSigned16(state.mem[i]) : '—'}</span>
+            ${badge}
+          </div>
+        </div>`;
+      }
+      slotsEl.innerHTML = html;
+
+      // ROM List
+      const progLen = PROGRAMS[currentProgKey].length;
+      const romEl = document.getElementById('rom-list');
+      let rHtml = '';
+      for (let i = 0; i < progLen; i++) {
+        const badges = [];
+        if (state.pc === i && state.fsm_state !== FSM.S_HALTED && state.fsm_state !== FSM.S_ERROR)
+          badges.push('<span class="px-1.5 py-0.5 rounded bg-sky-100 text-sky-800 text-[10px] font-bold">IF</span>');
+        if (state.id_valid && state.id_pc === i)
+          badges.push('<span class="px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-800 text-[10px] font-bold">ID</span>');
+        if (state.ex_valid && state.ex_pc === i)
+          badges.push('<span class="px-1.5 py-0.5 rounded bg-purple-100 text-purple-800 text-[10px] font-bold">EX</span>');
+        if (state.wb_valid && state.wb_pc === i)
+          badges.push('<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold">WB</span>');
+
+        rHtml += `<div class="flex items-center justify-between px-2.5 py-1.5 rounded-lg border border-slate-100 bg-slate-50/70 text-xs mono">
+          <div class="flex items-center gap-2">
+            <span class="text-slate-400">0x${i.toString(16).toUpperCase().padStart(2,'0')}</span>
+            <span class="font-semibold text-slate-800">${disasm(rom[i])}</span>
+          </div>
+          <div class="flex gap-1">${badges.join('')}</div>
+        </div>`;
+      }
+      romEl.innerHTML = rHtml;
+
+      // Timeline Table
+      const tb = document.getElementById('timeline-body');
+      tb.innerHTML = timeline.map(r => {
+        const fCls = r.fsm === 'S_STALL' ? 'bg-amber-100 text-amber-800 font-bold'
+          : r.fsm === 'S_FLUSH' ? 'bg-purple-100 text-purple-800 font-bold'
+          : r.fsm === 'S_ERROR' ? 'bg-red-100 text-red-700 font-bold'
+          : r.fsm === 'S_HALTED' ? 'bg-emerald-100 text-emerald-800 font-bold' : '';
+        return `<tr class="hover:bg-slate-50">
+          <td class="p-1.5 font-bold text-slate-700">${r.cycle}</td>
+          <td class="p-1.5">${r.ifStr}</td>
+          <td class="p-1.5">${r.idStr}</td>
+          <td class="p-1.5">${r.exStr}</td>
+          <td class="p-1.5 ${r.wt ? 'text-emerald-700 font-bold' : ''}">${r.wbStr}${r.wt ? ' ⚡' : ''}</td>
+          <td class="p-1.5"><span class="px-1 rounded ${fCls}">${r.fsm.replace('S_','')}</span></td>
+          <td class="p-1.5">${r.sp}→${r.deff}</td>
+          <td class="p-1.5 font-semibold">${r.tos}</td>
+        </tr>`;
+      }).join('');
+    }
+
+    // =========================================================================
+    // 5. CUSTOM ASSEMBLER
+    // =========================================================================
+    function assembleText(text) {
+      const lines = text.split('\n');
+      const words = [];
+      for (let idx = 0; idx < lines.length; idx++) {
+        let line = lines[idx].split('//')[0].split('#')[0].trim();
+        if (!line) continue;
+        // Raw 4-digit hex support (e.g. 7000)
+        if (/^(0x)?[0-9a-fA-F]{4}$/.test(line)) {
+          words.push(parseInt(line, 16) & 0xFFFF);
+          continue;
+        }
+        const parts = line.toUpperCase().split(/\s+/);
+        const mnem = parts[0];
+        const arg = parts[1] !== undefined ? parseInt(parts[1], 10) : 0;
+        if (mnem === 'NOP') words.push(0x0000);
+        else if (mnem === 'PUSH') {
+          if (isNaN(arg) || arg < -128 || arg > 255) throw new Error(`Line ${idx+1}: PUSH imm out of 8-bit range`);
+          words.push(0x1000 | (arg & 0xFF));
+        }
+        else if (mnem === 'POP') words.push(0x2000);
+        else if (mnem === 'ADD') words.push(0x3000);
+        else if (mnem === 'SUB') words.push(0x4000);
+        else if (mnem === 'AND') words.push(0x5000);
+        else if (mnem === 'OR')  words.push(0x6000);
+        else if (mnem === 'JMP') words.push(0x9000 | (arg & 0xFF));
+        else if (mnem === 'JZ')  words.push(0xA000 | (arg & 0xFF));
+        else if (mnem === 'HALT') words.push(0xF000);
+        else throw new Error(`Line ${idx+1}: Unknown instruction "${mnem}"`);
+      }
+      if (words.length === 0) throw new Error('Program is empty.');
+      return words;
+    }
+
+    function updateAsmPreview() {
+      const errEl = document.getElementById('asm-error');
+      const prevEl = document.getElementById('asm-preview');
+      try {
+        const words = assembleText(document.getElementById('asm-input').value);
+        errEl.classList.add('hidden');
+        prevEl.innerHTML = words.map((w, i) =>
+          `<div class="flex justify-between"><span>0x${i.toString(16).toUpperCase().padStart(2,'0')}: ${disasm(w)}</span><span class="text-blue-700 font-bold">0x${w.toString(16).toUpperCase().padStart(4,'0')}</span></div>`
+        ).join('');
+      } catch (e) {
+        errEl.textContent = e.message;
+        errEl.classList.remove('hidden');
+      }
+    }
+
+    function loadCustomAssembly() {
+      try {
+        const words = assembleText(document.getElementById('asm-input').value);
+        PROGRAMS.custom = words;
+        document.getElementById('prog-select').value = 'custom';
+        currentProgKey = 'custom';
+        loadRom(words);
+        resetCPU();
+        switchTab('stack');
+      } catch (e) {
+        const errEl = document.getElementById('asm-error');
+        errEl.textContent = e.message;
+        errEl.classList.remove('hidden');
+      }
+    }
+
+    document.getElementById('asm-input').addEventListener('input', updateAsmPreview);
+
+    // =========================================================================
+    // 6. BLOCK INSPECTOR POPOVER
+    // =========================================================================
+    function inspectBlock(name) {
+      const c = evalComb(state);
+      const pop = document.getElementById('block-popover');
+      const title = document.getElementById('pop-title');
+      const desc = document.getElementById('pop-desc');
+      const ports = document.getElementById('pop-ports');
+
+      const info = {
+        pc: {
+          t: 'PC Unit (IF Stage)',
+          d: '8-bit Program Counter. Increments by 1 or loads branch_addr on taken branch.',
+          p: [['pc', `0x${state.pc.toString(16).toUpperCase().padStart(2,'0')}`], ['pc_en', c.pc_en?1:0], ['pc_load', c.pc_load?1:0], ['branch_addr', `0x${c.branch_addr.toString(16).toUpperCase().padStart(2,'0')}`]]
+        },
+        imem: {
+          t: 'Instruction Memory (256×16 ROM)',
+          d: 'Combinational read ROM loaded with 16-bit instructions.',
+          p: [['addr', state.pc], ['instr', `0x${c.fetched_instr.toString(16).toUpperCase().padStart(4,'0')}`], ['disasm', disasm(c.fetched_instr)]]
+        },
+        ctrl: {
+          t: 'Control Unit (7-State Mealy FSM)',
+          d: 'Decodes ID opcode, checks stack-state hazards, and manages STALL/FLUSH/DRAIN/ERROR.',
+          p: [['fsm_state', FSM_NAME[state.fsm_state]], ['next_state', FSM_NAME[c.next_state]], ['hazard', c.hazard?1:0], ['depth_eff_total', c.depth_eff_total], ['error_event', c.error_event?1:0]]
+        },
+        alu: {
+          t: 'ALU (EX Stage)',
+          d: '16-bit Forth-order ALU (NOS op TOS) or sign-extended immediate pass-through.',
+          p: [['ex_alu_op', ALU_NAME[state.ex_alu_op]], ['ex_nos', toSigned16(state.ex_nos)], ['ex_tos', toSigned16(state.ex_tos)], ['alu_result', toSigned16(c.alu_result)]]
+        },
+        branch: {
+          t: 'Branch Unit (EX Stage)',
+          d: 'Resolves JMP and JZ (TOS == 0). Taken branches flush IF/ID and ID/EX.',
+          p: [['ex_valid', state.ex_valid?1:0], ['is_jmp / is_jz', `${state.ex_is_jmp?1:0} / ${state.ex_is_jz?1:0}`], ['branch_taken', c.branch_taken?1:0], ['branch_addr', c.branch_addr]]
+        },
+        stack: {
+          t: 'Hardware Stack (Member C — WB)',
+          d: '16×16 LIFO with combinational same-cycle Write-Through (TOS, NOS, depth_eff) and ERROR freeze.',
+          p: [['wb_valid / op', `${state.wb_valid?1:0} / ${STACK_NAME[state.wb_stack_op]}`], ['SP / depth_eff', `${state.sp} / ${c.stack_depth_eff}`], ['TOS / NOS', `${toSigned16(c.tos)} / ${toSigned16(c.nos)}`], ['write_through', c.write_through_active?'ACTIVE':'OFF'], ['freeze', c.stack_freeze?1:0]]
+        }
+      }[name];
+
+      if (!info) return;
+      title.textContent = info.t;
+      desc.textContent = info.d;
+      ports.innerHTML = info.p.map(([k, v]) =>
+        `<div class="flex justify-between py-1 border-b border-slate-100"><span class="text-slate-500">${k}</span><span class="font-bold text-slate-900">${v}</span></div>`
+      ).join('');
+      pop.classList.remove('hidden');
+    }
+
+    function closePopover() {
+      document.getElementById('block-popover').classList.add('hidden');
+    }
+
+    // =========================================================================
+    // 7. DRAWER, DOCK & PAN/ZOOM CONTROLS
+    // =========================================================================
+    function openDrawer(tab) {
+      document.getElementById('right-drawer').classList.remove('translate-x-[120%]');
+      switchTab(tab);
+    }
+    function closeDrawer() {
+      document.getElementById('right-drawer').classList.add('translate-x-[120%]');
+    }
+    function switchTab(tab) {
+      ['stack', 'timeline', 'asm'].forEach(t => {
+        document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tab);
+        const btn = document.getElementById(`tab-btn-${t}`);
+        btn.className = t === tab
+          ? 'px-2.5 py-1 rounded-lg text-xs font-semibold bg-blue-600 text-white'
+          : 'px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-200';
+      });
+      if (tab === 'asm') updateAsmPreview();
+    }
+
+    let dockCollapsed = false;
+    function toggleDock() {
+      dockCollapsed = !dockCollapsed;
+      document.getElementById('dock-content').classList.toggle('hidden', dockCollapsed);
+      document.getElementById('dock-chevron').textContent = dockCollapsed ? '▲' : '▼';
+    }
+
+    // SVG Pan & Zoom
+    let scale = 1, panX = 0, panY = 0, isDragging = false, startX = 0, startY = 0;
+    const vp = document.getElementById('viewport-group');
+    const wrap = document.getElementById('canvas-wrapper');
+
+    function applyTransform() {
+      vp.setAttribute('transform', `translate(${panX}, ${panY}) scale(${scale})`);
+    }
+    function zoomBy(factor) {
+      scale = Math.min(2.5, Math.max(0.5, scale * factor));
+      applyTransform();
+    }
+    function resetView() {
+      scale = 1; panX = 0; panY = 0;
+      applyTransform();
+    }
+    function toggleFullscreen() {
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
+      else document.exitFullscreen().catch(() => {});
+    }
+
+    wrap.addEventListener('mousedown', e => {
+      if (e.target.closest('g[onclick]')) return;
+      isDragging = true; startX = e.clientX - panX; startY = e.clientY - panY;
+    });
+    window.addEventListener('mousemove', e => {
+      if (!isDragging) return;
+      panX = e.clientX - startX; panY = e.clientY - startY;
+      applyTransform();
+    });
+    window.addEventListener('mouseup', () => { isDragging = false; });
+    wrap.addEventListener('wheel', e => {
+      e.preventDefault();
+      zoomBy(e.deltaY < 0 ? 1.08 : 0.92);
+    }, { passive: false });
+
+    // Keyboard shortcuts (Space = Next, R = Reset)
+    window.addEventListener('keydown', e => {
+      if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') return;
+      if (e.key === 'ArrowRight') stepNext();
+      else if (e.key === 'ArrowLeft') stepPrev();
+    });
+
+    // =========================================================================
+    // 8. BOOTSTRAP
+    // =========================================================================
+    window.onload = function () {
+      loadRom(PROGRAMS.sample_5_3);
+      state = createResetState();
+      updateAsmPreview();
+      renderAll();
+    };
+  </script>
+</body>
+</html>
