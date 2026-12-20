@@ -1,112 +1,132 @@
 # 4-Stage Pipelined Stack CPU
 
-A zero-register, 16-bit, 4-stage pipelined stack processor implemented in Verilog HDL. Because the ISA has no data memory (`LOAD`/`STORE`), the pipeline omits the traditional `MEM` stage and runs as **IF → ID → EX → WB**, using a 16×16 hardware LIFO stack as the sole data store.
+A 16-bit, zero-register, 4-stage pipelined stack processor implemented in Verilog HDL. Because the ISA has no data memory (`LOAD`/`STORE`), the pipeline omits the `MEM` stage and runs as **IF -> ID -> EX -> WB**, using a 16x16 hardware LIFO stack as the sole data store.
 
-## Live Demo & Interactive Diagrams
+## Interactive Tools & Diagrams
 
-- **Interactive Pipeline Simulator:** [ufukcoz.github.io/4-Stage-Pipelined-Stack-CPU](https://ufukcoz.github.io/4-Stage-Pipelined-Stack-CPU/)
+- **Pipeline Simulator:** [ufukcoz.github.io/4-Stage-Pipelined-Stack-CPU](https://ufukcoz.github.io/4-Stage-Pipelined-Stack-CPU/)
 - **Control Unit FSM Diagram:** [docs/member_b_fsm_diagram.html](https://github.com/ufukcoz/4-Stage-Pipelined-Stack-CPU/blob/main/docs/member_b_fsm_diagram.html)
 
-The browser simulator mirrors the RTL cycle-by-cycle, supports stepping through all 7 system test programs, and includes a built-in assembler for custom programs.
+The browser simulator steps through the RTL cycle by cycle, includes all 7 verification programs, and supports assembling custom instructions.
 
 ## Architecture Overview
 
-| Stage | Module(s) | Function |
+| Stage | Primary Modules | Responsibilities |
 | :--- | :--- | :--- |
-| **IF** | `pc`, `instruction_rom`, `if_id_register` | 8-bit PC addressing a 256×16 instruction ROM (`0x00`–`0xFF`); selects `PC + 1` or branch target. |
-| **ID** | `decoder`, `control_unit`, `id_ex_register` | Decodes `[15:12]` opcode and `[7:0]` immediate, reads `TOS`/`NOS` combinationally from the stack, and evaluates hazards and early overflow/underflow via a 7-state FSM. |
-| **EX** | `alu`, `branch_unit`, `ex_wb_register` | Executes 16-bit arithmetic/logic (`NOS op TOS`), sign-extends 8-bit immediates, and resolves `JMP` / `JZ` branches. |
-| **WB** | `wb_stage`, `hardware_stack` | Gates invalid bubbles (`valid == 0 → NONE`) and commits `PUSH`, `POP1`, or `REPLACE2` updates to the 16×16 stack on `posedge clk`. |
+| **IF** | `pc`, `instruction_rom`, `if_id_register` | Maintains an 8-bit PC indexing a 256x16 instruction ROM (`0x00`–`0xFF`); selects `PC + 1` or the EX branch target. |
+| **ID** | `decoder`, `control_unit`, `id_ex_register` | Decodes `[15:12]` opcode and `[7:0]` immediate/address, reads `TOS`/`NOS` combinationally from the stack, and evaluates hazards, faults, and halt requests via a 7-state FSM. |
+| **EX** | `alu`, `branch_unit`, `ex_wb_register` | Sign-extends 8-bit immediates to 16 bits, executes ALU operations (`NOS op TOS`), and resolves `JMP` / `JZ` branches. |
+| **WB** | `wb_stage`, `hardware_stack` | Gates invalid bubbles (`valid == 0 -> NONE`) and commits `PUSH`, `POP1`, or `REPLACE2` updates to the 16x16 stack on `posedge clk`. |
 
-### Control Unit FSM States
+### Pipeline Registers
 
-`S_RESET` · `S_RUN` · `S_STALL` · `S_FLUSH` · `S_DRAIN` · `S_HALTED` · `S_ERROR`
-
-- **Hazard handling:** Combinational write-through in `hardware_stack.v` forwards post-write `TOS`, `NOS`, and `depth_eff` from WB to ID in the same cycle, eliminating WB-to-ID stall cycles. Only an EX-stage stack write followed by an ID-stage stack read inserts a 1-cycle stall (`S_STALL`).
-- **Branch resolution:** Taken `JMP` and `JZ` instructions in EX flush `IF/ID` and `ID/EX` (`S_FLUSH`, 2-cycle penalty).
-- **Clean shutdown:** `HALT` transitions through `S_DRAIN` until in-flight instructions in EX and WB finish, then asserts `halted` in `S_HALTED`.
-- **Error protection:** Stack overflow, stack underflow, and illegal opcodes assert `error` and latch into sticky `S_ERROR`. The registered `S_ERROR` state drives `stack_freeze`, locking SP and stack contents until synchronous reset without creating a combinational loop.
+- **`IF/ID`:** Latches the 16-bit fetched instruction and `valid` flag. Controlled by `ifid_en` (stall hold) and `ifid_flush` (bubble injection).
+- **`ID/EX`:** Latches `valid`, `alu_op[2:0]`, `stack_op[2:0]`, `is_jmp`, `is_jz`, `tos[15:0]`, `nos[15:0]`, and `imm[7:0]`. Cleared to a bubble on `idex_flush` or synchronous reset.
+- **`EX/WB`:** Latches `valid`, `alu_result[15:0]`, and `stack_op[2:0]`. Cleared to a bubble on `exwb_flush` or synchronous reset.
 
 ## Instruction Set Architecture (16-bit)
 
-Encoding format: `[15:12] opcode | [11:8] unused (0) | [7:0] imm / addr`
+All instructions use a fixed 16-bit word format:
 
-| Opcode | Mnemonic | WB `stack_op` | Behavior |
-| :---: | :--- | :---: | :--- |
-| `0x0` | `NOP` | `NONE` | No operation |
-| `0x1` | `PUSH imm` | `PUSH` | Sign-extend 8-bit `imm` to 16 bits and push onto stack (`SP + 1`) |
-| `0x2` | `POP` | `POP1` | Discard `TOS` (`SP - 1`) |
-| `0x3` | `ADD` | `REPLACE2` | Replace `NOS` and `TOS` with `NOS + TOS` (`SP - 1`) |
-| `0x4` | `SUB` | `REPLACE2` | Replace `NOS` and `TOS` with `NOS - TOS` (`SP - 1`) |
-| `0x5` | `AND` | `REPLACE2` | Replace `NOS` and `TOS` with `NOS & TOS` (`SP - 1`) |
-| `0x6` | `OR` | `REPLACE2` | Replace `NOS` and `TOS` with `NOS \| TOS` (`SP - 1`) |
-| `0x9` | `JMP addr` | `NONE` | Unconditional jump to `addr[7:0]` |
-| `0xA` | `JZ addr` | `POP1` | Pop `TOS`; jump to `addr[7:0]` if `TOS == 0` |
-| `0xF` | `HALT` | `NONE` | Drain pipeline and enter `S_HALTED` |
+```text
+ opcode (4 bits) | [11:8] unused (4'b0000) | [7:0] imm / addr (8 bits)
+```
 
-All unassigned opcodes are treated as illegal instructions and transition the CPU to `S_ERROR`.
+Binary ALU operations follow Forth operand ordering (`NOS op TOS`), where `TOS = mem[SP-1]` and `NOS = mem[SP-2]`.
 
-## Hardware Stack & Write-Through Rules
+| Opcode | Mnemonic | ALU Op | WB `stack_op` | Min Depth | Behavior |
+| :---: | :--- | :--- | :---: | :---: | :--- |
+| `0x0` | `NOP` | — | `NONE` | 0 | No operation |
+| `0x1` | `PUSH imm` | `PASS_IMM` | `PUSH` | 0 | Sign-extend `imm[7:0]` to 16 bits and push onto stack (`SP + 1`) |
+| `0x2` | `POP` | — | `POP1` | 1 | Discard `TOS` (`SP - 1`) |
+| `0x3` | `ADD` | `ADD` | `REPLACE2` | 2 | Replace `NOS`, `TOS` with `NOS + TOS` (`SP - 1`) |
+| `0x4` | `SUB` | `SUB` | `REPLACE2` | 2 | Replace `NOS`, `TOS` with `NOS - TOS` (`SP - 1`) |
+| `0x5` | `AND` | `AND` | `REPLACE2` | 2 | Replace `NOS`, `TOS` with `NOS & TOS` (`SP - 1`) |
+| `0x6` | `OR` | `OR` | `REPLACE2` | 2 | Replace `NOS`, `TOS` with `NOS \| TOS` (`SP - 1`) |
+| `0x9` | `JMP addr` | — | `NONE` | 0 | Unconditional branch to `addr[7:0]` |
+| `0xA` | `JZ addr` | — | `POP1` | 1 | Pop `TOS`; branch to `addr[7:0]` if `TOS == 0` |
+| `0xF` | `HALT` | — | `NONE` | 0 | Drain in-flight instructions and enter `S_HALTED` |
 
-`hardware_stack.v` stores 16 entries (`mem[0:15]`, 16-bit wide) indexed by a 5-bit pointer `SP` (`0` = empty, `16` = full).
+All unassigned opcodes (`0x7`, `0x8`, `0xB`–`0xE`) are flagged as illegal in ID and transition the CPU to `S_ERROR`.
 
-| Active WB `stack_op` | Code | Memory Write | `SP` Update | Combinational `tos` | Combinational `nos` | `depth_eff` |
+## Control Unit, Hazards & Exception Handling
+
+The control unit implements a 7-state FSM: `S_RESET`, `S_RUN`, `S_STALL`, `S_FLUSH`, `S_DRAIN`, `S_HALTED`, and `S_ERROR`.
+
+### Data Hazards & 1-Cycle Stall Policy
+- **WB-to-ID dependency (0 stalls):** Combinational write-through in `hardware_stack.v` forwards the post-write `TOS`, `NOS`, and `depth_eff` to ID within the same clock cycle.
+- **EX-to-ID dependency (1-cycle stall):** If a valid instruction in EX modifies the stack (`stack_op != NONE`) and the instruction in ID reads the stack (`ADD`, `SUB`, `AND`, `OR`, `JZ`), the FSM enters `S_STALL` for one cycle, freezing `PC` and `IF/ID` while injecting a bubble into `ID/EX`. On the following cycle, the writer moves to WB and supplies the updated operands via write-through.
+
+### Control Hazards (Branches)
+Branches are resolved in EX by `branch_unit` (`branch_taken = valid && (is_jmp || (is_jz && tos == 0))`). When taken:
+- `pc_load` updates `PC` to `branch_addr[7:0]`.
+- `ifid_flush` and `idex_flush` discard the two speculatively fetched instructions (`S_FLUSH`, 2-cycle penalty).
+- ID-stage error checks are masked during a taken branch so wrong-path instructions cannot trigger spurious faults.
+
+### Halt Drain Sequence
+When `HALT` is decoded in ID, the FSM flushes `IF/ID` and `ID/EX`. If instructions are still active in EX or WB, it holds in `S_DRAIN` until `pipe_empty` (`!idex_valid && !exwb_valid`) becomes high, then enters sticky `S_HALTED` and asserts `halted`.
+
+### Early Depth Tracking & Sticky `S_ERROR` Freeze
+- **Two-layer effective depth:** `hardware_stack.v` computes `depth_eff` (`SP` adjusted for an active WB operation). `top_stack_cpu` folds in the EX-stage delta (`+1` for `PUSH`, `-1` for `POP1`/`REPLACE2`) to produce `depth_eff_total`.
+- **Early ID fault checks:** ID checks `depth_eff_total < min_depth` (underflow) and `PUSH && depth_eff_total >= 16` (overflow), in addition to WB boundary checks inside `hardware_stack.v`.
+- **Loop-free freeze:** Any fault asserts `error` immediately, flushes all three pipeline registers, and latches into sticky `S_ERROR`. The `stack_freeze` signal is driven directly from the registered `S_ERROR` state rather than combinational fault flags, avoiding combinational loops between the stack and control unit. Once frozen, `SP` and `mem[0:15]` remain locked until synchronous `rst`.
+
+## Hardware Stack & Writeback Stage
+
+`hardware_stack.v` contains a 16-entry, 16-bit register array (`mem[0:15]`) and a 5-bit pointer `SP` (`0` = empty, `16` = full). `SP` always points to the next free slot.
+
+- **Bubble gating (`wb_stage.v`):** `wb_stack_op = valid ? stack_op : STACK_OP_NONE`, ensuring reset states, branch flushes, and stall bubbles cannot alter stack state.
+- **Active guard (`hardware_stack.v`):** `do_op = valid && !freeze && !rst`. Illegal WB operations assert `overflow_err` or `underflow_err` while blocking updates to `SP` and `mem`.
+- **Single-cycle `REPLACE2`:** Arithmetic and logic instructions consume two operands and write their result back to `mem[SP-2]` while decrementing `SP` by 1 in a single clock edge.
+
+### Combinational Write-Through Behavior
+
+| Active WB `stack_op` | Code | Memory Write (`posedge clk`) | `SP` Update | Combinational `tos` | Combinational `nos` | `depth_eff` |
 | :--- | :---: | :--- | :---: | :--- | :--- | :---: |
 | `NONE` / bubble / freeze | `000` | None | `SP` | `mem[SP-1]` | `mem[SP-2]` | `SP` |
 | `PUSH` | `001` | `mem[SP] <= data_in` | `SP + 1` | `data_in` | `mem[SP-1]` | `SP + 1` |
 | `POP1` | `010` | None | `SP - 1` | `mem[SP-2]` | `mem[SP-3]` | `SP - 1` |
 | `REPLACE2` | `011` | `mem[SP-2] <= data_in` | `SP - 1` | `data_in` | `mem[SP-3]` | `SP - 1` |
 
-`top_stack_cpu` adds the in-flight EX-stage stack delta to `depth_eff` to compute `depth_eff_total`, enabling early overflow/underflow checks in ID.
+Out-of-range reads (e.g., `mem[SP-2]` when `SP < 2`) return `16'h0000`. Synchronous reset clears `SP` and all 16 entries to zero.
 
-## Verification Results
+## Verification
 
-All RTL modules and testbenches compile cleanly with `iverilog -Wall` (Icarus Verilog 12.0, zero warnings).
+All RTL modules and testbenches compile with `iverilog -Wall` (Icarus Verilog 12.0) with zero warnings.
 
-- **Hardware Stack Unit Testbench (`tb/tb_stack.v`):** 16/16 verification scenarios PASS (reset, empty/full flags, single/multi push, `TOS`/`NOS` ordering, `POP1`, `REPLACE2`, combinational write-through, `depth_eff`, overflow/underflow guards, 0/16 boundaries, `ERROR` freeze, and bubble isolation).
-- **System-Level Verification (`tb/tb_system_all.v`):** 7/7 test programs PASS.
+### Unit Testbench (`tb/tb_stack.v`)
+All 16 hardware stack scenarios pass: synchronous reset, empty/full flags, single and multi-push, `TOS`/`NOS` ordering, `POP1`, `REPLACE2`, combinational write-through (`tos`, `nos`, `depth_eff`), depth tracking, full capacity (`depth = 16`), overflow and underflow protection, boundary conditions (`0` and `16`), `ERROR` freeze lock, bubble isolation (`valid = 0`), and post-bubble recovery.
 
-| Program | Scenario Tested | Verified Final State | Status |
+### System Testbench (`tb/tb_system_all.v`)
+All 7 end-to-end programs pass:
+
+| Program | Instruction Sequence / Target Behavior | Verified Final State | Result |
 | :--- | :--- | :--- | :---: |
 | `prog/sample_5_3.hex` | `PUSH 5, PUSH 3, ADD, PUSH 2, SUB, HALT` | `halted=1, top=6, depth=1` | PASS |
-| `prog/push4.hex` | 4 consecutive `PUSH` instructions (0 stalls) | `halted=1, top=4, depth=4` | PASS |
-| `prog/push_add.hex` | 1-cycle EX hazard stall + WB write-through | `halted=1, top=8, depth=1` | PASS |
-| `prog/jz_taken.hex` | Taken `JZ` branch + 2-cycle pipeline flush | `halted=1, top=1, depth=1` | PASS |
-| `prog/jz_not_taken.hex` | Not-taken `JZ` + `POP1` commit in WB | `halted=1, top=7, depth=1` | PASS |
+| `prog/push4.hex` | 4 consecutive `PUSH` instructions (0 stall cycles) | `halted=1, top=4, depth=4` | PASS |
+| `prog/push_add.hex` | `PUSH 5, PUSH 3, ADD, HALT` (1-cycle EX stall + WB write-through) | `halted=1, top=8, depth=1` | PASS |
+| `prog/jz_taken.hex` | `JZ` taken (`TOS == 0`) with 2-cycle flush | `halted=1, top=1, depth=1` | PASS |
+| `prog/jz_not_taken.hex` | `JZ` not taken (`TOS != 0`) with `POP1` commit | `halted=1, top=7, depth=1` | PASS |
 | `prog/empty_add.hex` | `ADD` on empty stack (early underflow + freeze) | `error=1, freeze=1, depth=0` | PASS |
-| `prog/full_push.hex` | 17× `PUSH` (early overflow via `depth_eff_total`) | `error=1, freeze=1, depth=15` | PASS |
+| `prog/full_push.hex` | 17 consecutive `PUSH` instructions (early overflow + freeze) | `error=1, freeze=1, depth=15` | PASS |
 
-## Simulation Waveforms
+In `full_push.hex`, the 17th `PUSH` is caught in ID via `depth_eff_total == 16` while the 16th `PUSH` is in EX (flushed by `exwb_flush`) and the 15th `PUSH` is in WB (commits cleanly before registered `S_ERROR` asserts `freeze`), locking the stack safely at `depth = 15` with no memory wrap-around.
 
-Generated from `tb_system_all.vcd` using `scripts/plot_waveforms.py`:
+## Running Simulations Locally
 
-### 1. Write-Through & 1-Cycle Stall (`prog/push_add.hex`)
-![Write-Through and 1-Cycle Stall](docs/wave_write_through.png)
-
-### 2. Single-Cycle `REPLACE2` & Sample Program (`prog/sample_5_3.hex`)
-![REPLACE2 Operation](docs/wave_replace2.png)
-
-### 3. Stack Overflow & ERROR Freeze (`prog/full_push.hex`)
-![Stack Overflow and Freeze](docs/wave_overflow.png)
-
-### 4. Stack Underflow & ERROR Freeze (`prog/empty_add.hex`)
-![Stack Underflow and Freeze](docs/wave_underflow.png)
-
-## Running Locally
-
-### Simulate with Icarus Verilog
+### Icarus Verilog
 
 ```bash
-# Unit test for hardware stack
+# Hardware stack unit testbench
 iverilog -Wall -o sim_stack.out rtl/hardware_stack.v tb/tb_stack.v
 vvp sim_stack.out
 
-# Full system testbench (generates tb_system_all.vcd)
+# Full system testbench (produces tb_system_all.vcd)
 iverilog -Wall -o sim_sys.out rtl/*.v tb/tb_system_all.v
 vvp sim_sys.out
 ```
 
-### Regenerate Waveform Figures
+### Waveform Generation
 
 Requires Python 3 and `matplotlib`:
 
@@ -114,7 +134,7 @@ Requires Python 3 and `matplotlib`:
 python scripts/plot_waveforms.py tb_system_all.vcd docs
 ```
 
-## Repository Layout
+## Repository Structure
 
 ```text
 .
@@ -122,12 +142,9 @@ python scripts/plot_waveforms.py tb_system_all.vcd docs
 ├── tb/                         # Unit and system-level testbenches
 ├── prog/                       # Hex test programs (.hex)
 ├── scripts/
-│   └── plot_waveforms.py       # VCD-to-PNG waveform generator
+│   └── plot_waveforms.py       # VCD-to-PNG waveform plotting script
 └── docs/
     ├── index.html              # Interactive 4-stage pipeline simulator (GitHub Pages)
     ├── member_b_fsm_diagram.html
-    ├── wave_write_through.png
-    ├── wave_replace2.png
-    ├── wave_overflow.png
-    └── wave_underflow.png
+    └── wave_*.png              # Generated simulation waveforms
 ```
