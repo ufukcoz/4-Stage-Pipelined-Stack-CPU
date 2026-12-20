@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Member B — Minimalist B&amp;W FSM &amp; Control Unit Diagram</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 28px 20px;
+    background: #ffffff;
+    color: #111111;
+    font-family: "Segoe UI", Arial, sans-serif;
+  }
+  .page {
+    max-width: 1080px;
+    margin: 0 auto;
+  }
+  .top-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    border-bottom: 1.5px solid #111111;
+    padding-bottom: 12px;
+    margin-bottom: 24px;
+  }
+  h1 {
+    margin: 0;
+    font-size: 1.25rem;
+    font-weight: 700;
+  }
+  .actions {
+    display: flex;
+    gap: 8px;
+  }
+  button {
+    background: #ffffff;
+    color: #111111;
+    border: 1.5px solid #111111;
+    padding: 6px 12px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    border-radius: 4px;
+  }
+  button:hover {
+    background: #111111;
+    color: #ffffff;
+  }
+  section {
+    margin-bottom: 34px;
+  }
+  h2 {
+    font-size: 1rem;
+    margin: 0 0 10px;
+    font-weight: 700;
+  }
+  .frame {
+    border: 1px solid #d4d4d4;
+    padding: 10px;
+    background: #ffffff;
+    overflow-x: auto;
+  }
+  svg {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.85rem;
+    margin-top: 14px;
+  }
+  th, td {
+    border: 1px solid #111111;
+    padding: 6px 8px;
+    text-align: center;
+  }
+  th {
+    background: #f4f4f4;
+    font-weight: 700;
+  }
+  td:first-child, th:first-child {
+    text-align: left;
+  }
+  .caption {
+    margin-top: 8px;
+    font-size: 0.82rem;
+    color: #333333;
+    line-height: 1.45;
+  }
+  @media print {
+    .actions { display: none; }
+    .frame { border: none; padding: 0; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="top-bar">
+    <h1>Member B — Control Unit FSM &amp; Block Diagram</h1>
+    <div class="actions">
+      <button onclick="downloadSVG('pipe-svg', 'member_b_pipeline.svg')">Pipeline SVG</button>
+      <button onclick="downloadSVG('fsm-svg', 'member_b_fsm_clean.svg')">FSM SVG</button>
+      <button onclick="downloadSVG('block-svg', 'member_b_block_clean.svg')">Block SVG</button>
+      <button onclick="downloadSVG('branch-svg', 'member_b_branch_hazard.svg')">Branch SVG</button>
+      <button onclick="window.print()">Print / PDF</button>
+    </div>
+  </div>
+
+  <!-- ==================== 0. 4-STAGE PIPELINE OVERVIEW (MEMBER B) ==================== -->
+  <section>
+    <h2>0. 4-Stage Pipeline Overview (Member B Scope)</h2>
+    <div class="frame">
+      <svg id="pipe-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 270" font-family="Segoe UI, Arial, sans-serif">
+        <defs>
+          <marker id="arr0" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#111111"/>
+          </marker>
+        </defs>
+        <rect x="0" y="0" width="1040" height="270" fill="#ffffff"/>
+
+        <!-- Member B Highlight Region -->
+        <rect x="272" y="14" width="290" height="178" rx="10" fill="#f5f5f5" stroke="#111111" stroke-width="1.4" stroke-dasharray="6 4"/>
+        <text x="417" y="34" text-anchor="middle" font-size="11.5" font-weight="700" fill="#111111">MEMBER B SCOPE</text>
+
+        <!-- STAGE 1: IF -->
+        <rect x="20" y="54" width="140" height="90" rx="6" fill="#ffffff" stroke="#111111" stroke-width="1.6"/>
+        <text x="90" y="80" text-anchor="middle" font-size="13.5" font-weight="700" fill="#111111">IF</text>
+        <text x="90" y="99" text-anchor="middle" font-size="10.5" fill="#444444">Instruction Fetch</text>
+        <text x="90" y="122" text-anchor="middle" font-size="10" fill="#333333">PC + IMEM</text>
+
+        <!-- Arrow IF -> IF/ID -->
+        <line x1="160" y1="99" x2="196" y2="99" stroke="#111111" stroke-width="1.6" marker-end="url(#arr0)"/>
+
+        <!-- REG: IF/ID -->
+        <rect x="198" y="48" width="46" height="102" rx="4" fill="#ffffff" stroke="#111111" stroke-width="1.6"/>
+        <text x="221" y="95" text-anchor="middle" font-size="11" font-weight="700" fill="#111111">IF/ID</text>
+        <text x="221" y="112" text-anchor="middle" font-size="9.5" fill="#444444">Reg</text>
+
+        <!-- Arrow IF/ID -> ID -->
+        <line x1="244" y1="99" x2="286" y2="99" stroke="#111111" stroke-width="1.6" marker-end="url(#arr0)"/>
+
+        <!-- STAGE 2: ID (Member B) -->
+        <rect x="288" y="54" width="165" height="90" rx="6" fill="#ffffff" stroke="#111111" stroke-width="2.4"/>
+        <text x="370" y="79" text-anchor="middle" font-size="13.5" font-weight="700" fill="#111111">ID</text>
+        <text x="370" y="97" text-anchor="middle" font-size="10.5" fill="#444444">Decode &amp; Control</text>
+        <text x="370" y="118" text-anchor="middle" font-size="10.5" font-weight="700" fill="#111111">control_unit.v</text>
+        <text x="370" y="133" text-anchor="middle" font-size="9.5" fill="#444444">(Decoder + FSM)</text>
+
+        <!-- Arrow ID -> ID/EX -->
+        <line x1="453" y1="99" x2="492" y2="99" stroke="#111111" stroke-width="1.6" marker-end="url(#arr0)"/>
+
+        <!-- REG: ID/EX (Member B) -->
+        <rect x="494" y="48" width="54" height="102" rx="4" fill="#ffffff" stroke="#111111" stroke-width="2.4"/>
+        <text x="521" y="91" text-anchor="middle" font-size="11" font-weight="700" fill="#111111">ID/EX</text>
+        <text x="521" y="107" text-anchor="middle" font-size="9.5" fill="#444444">Reg</text>
+        <text x="521" y="124" text-anchor="middle" font-size="8.5" font-weight="700" fill="#111111">(Bubble)</text>
+
+        <!-- Arrow ID/EX -> EX -->
+        <line x1="548" y1="99" x2="594" y2="99" stroke="#111111" stroke-width="1.6" marker-end="url(#arr0)"/>
+
+        <!-- STAGE 3: EX -->
+        <rect x="596" y="54" width="145" height="90" rx="6" fill="#ffffff" stroke="#111111" stroke-width="1.6"/>
+        <text x="668" y="80" text-anchor="middle" font-size="13.5" font-weight="700" fill="#111111">EX</text>
+        <text x="668" y="99" text-anchor="middle" font-size="10.5" fill="#444444">Execute &amp; Branch</text>
+        <text x="668" y="122" text-anchor="middle" font-size="10" fill="#333333">ALU + Branch Unit</text>
+
+        <!-- Arrow EX -> EX/WB -->
+        <line x1="741" y1="99" x2="778" y2="99" stroke="#111111" stroke-width="1.6" marker-end="url(#arr0)"/>
+
+        <!-- REG: EX/WB -->
+        <rect x="780" y="48" width="50" height="102" rx="4" fill="#ffffff" stroke="#111111" stroke-width="1.6"/>
+        <text x="805" y="95" text-anchor="middle" font-size="11" font-weight="700" fill="#111111">EX/WB</text>
+        <text x="805" y="112" text-anchor="middle" font-size="9.5" fill="#444444">Reg</text>
+
+        <!-- Arrow EX/WB -> WB -->
+        <line x1="830" y1="99" x2="868" y2="99" stroke="#111111" stroke-width="1.6" marker-end="url(#arr0)"/>
+
+        <!-- STAGE 4: WB -->
+        <rect x="870" y="54" width="150" height="90" rx="6" fill="#ffffff" stroke="#111111" stroke-width="1.6"/>
+        <text x="945" y="80" text-anchor="middle" font-size="13.5" font-weight="700" fill="#111111">WB</text>
+        <text x="945" y="99" text-anchor="middle" font-size="10.5" fill="#444444">Write-Back</text>
+        <text x="945" y="122" text-anchor="middle" font-size="10" fill="#333333">Hardware Stack (16x16)</text>
+
+        <!-- Control bus from control_unit.v to all stages -->
+        <line x1="370" y1="144" x2="370" y2="225" stroke="#111111" stroke-width="1.4"/>
+        <line x1="90" y1="225" x2="945" y2="225" stroke="#111111" stroke-width="1.4" stroke-dasharray="4 3"/>
+
+        <!-- Up arrows to controlled blocks -->
+        <line x1="90" y1="225" x2="90" y2="147" stroke="#111111" stroke-width="1.3" stroke-dasharray="4 3" marker-end="url(#arr0)"/>
+        <text x="90" y="242" text-anchor="middle" font-size="9.5" fill="#333333">pc_en, pc_load</text>
+
+        <line x1="221" y1="225" x2="221" y2="153" stroke="#111111" stroke-width="1.3" stroke-dasharray="4 3" marker-end="url(#arr0)"/>
+        <text x="221" y="242" text-anchor="middle" font-size="9.5" fill="#333333">ifid_en / flush</text>
+
+        <line x1="521" y1="225" x2="521" y2="153" stroke="#111111" stroke-width="1.3" stroke-dasharray="4 3" marker-end="url(#arr0)"/>
+        <text x="521" y="242" text-anchor="middle" font-size="9.5" fill="#333333">idex_flush</text>
+
+        <line x1="805" y1="225" x2="805" y2="153" stroke="#111111" stroke-width="1.3" stroke-dasharray="4 3" marker-end="url(#arr0)"/>
+        <text x="805" y="242" text-anchor="middle" font-size="9.5" fill="#333333">exwb_flush</text>
+
+        <line x1="945" y1="225" x2="945" y2="147" stroke="#111111" stroke-width="1.3" stroke-dasharray="4 3" marker-end="url(#arr0)"/>
+        <text x="945" y="242" text-anchor="middle" font-size="9.5" fill="#333333">stack_freeze</text>
+
+        <text x="370" y="262" text-anchor="middle" font-size="10.5" font-style="italic" fill="#444444">Control Unit (ID) manages stall, flush, halt &amp; error across the entire pipeline</text>
+      </svg>
+    </div>
+  </section>
+
+  <!-- ==================== 1. CLEAN FSM DIAGRAM ==================== -->
+  <section>
+    <h2>1. 7-State Hybrid Mealy/Moore FSM State Diagram</h2>
+    <div class="frame">
+      <svg id="fsm-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1070 530" font-family="Segoe UI, Arial, sans-serif">
+        <defs>
+          <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#111111"/>
+          </marker>
+        </defs>
+
+        <!-- White background -->
+        <rect x="0" y="0" width="1070" height="530" fill="#ffffff"/>
+
+        <!-- Active Execution Group (thin dashed frame) -->
+        <rect x="225" y="45" width="400" height="310" rx="14" fill="none" stroke="#555555" stroke-width="1.4" stroke-dasharray="6 5"/>
+        <text x="238" y="65" font-size="11.5" font-style="italic" fill="#333333">Active Group — Priority: error &gt; branch &gt; hazard &gt; HALT</text>
+
+        <!-- S_RESET -->
+        <circle cx="110" cy="215" r="44" fill="#ffffff" stroke="#111111" stroke-width="1.8"/>
+        <text x="110" y="212" text-anchor="middle" font-size="13" font-weight="700" fill="#111111">S_RESET</text>
+        <text x="110" y="229" text-anchor="middle" font-size="10.5" fill="#444444">(0)</text>
+
+        <!-- Reset entry arrow -->
+        <circle cx="24" cy="215" r="4.5" fill="#111111"/>
+        <line x1="28" y1="215" x2="64" y2="215" stroke="#111111" stroke-width="1.6" marker-end="url(#arrow)"/>
+        <text x="45" y="204" text-anchor="middle" font-size="11" fill="#111111">rst=1</text>
+
+        <!-- S_RUN -->
+        <circle cx="315" cy="215" r="46" fill="#ffffff" stroke="#111111" stroke-width="1.8"/>
+        <text x="315" y="212" text-anchor="middle" font-size="13" font-weight="700" fill="#111111">S_RUN</text>
+        <text x="315" y="229" text-anchor="middle" font-size="10.5" fill="#444444">(1)</text>
+
+        <!-- S_RESET -> S_RUN -->
+        <line x1="154" y1="215" x2="267" y2="215" stroke="#111111" stroke-width="1.6" marker-end="url(#arrow)"/>
+        <text x="200" y="204" text-anchor="middle" font-size="11" fill="#111111">1 cycle</text>
+
+        <!-- S_RUN self-loop -->
+        <path d="M 294 173 C 276 122, 354 122, 336 173" fill="none" stroke="#111111" stroke-width="1.5" marker-end="url(#arrow)"/>
+        <text x="315" y="126" text-anchor="middle" font-size="11" fill="#111111">normal</text>
+
+        <!-- S_STALL -->
+        <circle cx="515" cy="128" r="43" fill="#ffffff" stroke="#111111" stroke-width="1.8"/>
+        <text x="515" y="125" text-anchor="middle" font-size="13" font-weight="700" fill="#111111">S_STALL</text>
+        <text x="515" y="142" text-anchor="middle" font-size="10.5" fill="#444444">(2)</text>
+
+        <!-- S_FLUSH -->
+        <circle cx="515" cy="288" r="43" fill="#ffffff" stroke="#111111" stroke-width="1.8"/>
+        <text x="515" y="285" text-anchor="middle" font-size="13" font-weight="700" fill="#111111">S_FLUSH</text>
+        <text x="515" y="302" text-anchor="middle" font-size="10.5" fill="#444444">(3)</text>
+
+        <!-- S_RUN <-> S_STALL -->
+        <path d="M 351 186 Q 410 135, 471 128" fill="none" stroke="#111111" stroke-width="1.6" marker-end="url(#arrow)"/>
+        <text x="406" y="138" text-anchor="middle" font-size="11" fill="#111111">hazard</text>
+
+        <path d="M 476 146 Q 425 182, 361 206" fill="none" stroke="#111111" stroke-width="1.5" marker-end="url(#arrow)"/>
+        <text x="430" y="191" text-anchor="middle" font-size="11" fill="#111111">!hazard</text>
+
+        <!-- S_RUN <-> S_FLUSH -->
+        <path d="M 357 235 Q 418 242, 474 274" fill="none" stroke="#111111" stroke-width="1.6" marker-end="url(#arrow)"/>
+        <text x="425" y="242" text-anchor="middle" font-size="11" fill="#111111">branch</text>
+
+        <path d="M 474 301 Q 405 312, 345 251" fill="none" stroke="#111111" stroke-width="1.5" marker-end="url(#arrow)"/>
+        <text x="398" y="313" text-anchor="middle" font-size="11" fill="#111111">normal</text>
+
+        <!-- S_STALL -> S_FLUSH -->
+        <line x1="515" y1="171" x2="515" y2="243" stroke="#111111" stroke-width="1.5" marker-end="url(#arrow)"/>
+        <text x="542" y="211" text-anchor="middle" font-size="11" fill="#111111">branch</text>
+
+        <!-- S_DRAIN -->
+        <circle cx="765" cy="145" r="45" fill="#ffffff" stroke="#111111" stroke-width="1.8"/>
+        <text x="765" y="142" text-anchor="middle" font-size="13" font-weight="700" fill="#111111">S_DRAIN</text>
+        <text x="765" y="159" text-anchor="middle" font-size="10.5" fill="#444444">(4)</text>
+
+        <!-- S_DRAIN self-loop -->
+        <path d="M 744 104 C 728 54, 802 54, 786 104" fill="none" stroke="#111111" stroke-width="1.5" marker-end="url(#arrow)"/>
+        <text x="765" y="57" text-anchor="middle" font-size="11" fill="#111111">!pipe_empty</text>
+
+        <!-- Active Group -> S_DRAIN -->
+        <line x1="625" y1="145" x2="718" y2="145" stroke="#111111" stroke-width="1.6" marker-end="url(#arrow)"/>
+        <text x="671" y="135" text-anchor="middle" font-size="11" fill="#111111">HALT &amp;</text>
+        <text x="671" y="160" text-anchor="middle" font-size="10.5" fill="#111111">!pipe_empty</text>
+
+        <!-- Decision #2: S_DRAIN -> S_FLUSH -->
+        <path d="M 731 175 C 685 225, 625 268, 560 282" fill="none" stroke="#111111" stroke-width="1.6" stroke-dasharray="5 3" marker-end="url(#arrow)"/>
+        <rect x="642" y="238" width="96" height="18" fill="#ffffff"/>
+        <text x="690" y="251" text-anchor="middle" font-size="11" fill="#111111">branch (Dec. #2)</text>
+
+        <!-- S_HALTED (double circle: sticky state) -->
+        <circle cx="915" cy="300" r="48" fill="#ffffff" stroke="#111111" stroke-width="1.8"/>
+        <circle cx="915" cy="300" r="42" fill="none" stroke="#111111" stroke-width="1.2"/>
+        <text x="915" y="294" text-anchor="middle" font-size="12.5" font-weight="700" fill="#111111">S_HALTED</text>
+        <text x="915" y="311" text-anchor="middle" font-size="10.5" fill="#333333">halted = 1</text>
+
+        <!-- S_DRAIN -> S_HALTED -->
+        <line x1="798" y1="176" x2="880" y2="262" stroke="#111111" stroke-width="1.6" marker-end="url(#arrow)"/>
+        <text x="866" y="210" text-anchor="middle" font-size="11" fill="#111111">pipe_empty</text>
+
+        <!-- Active Group -> S_HALTED (direct) -->
+        <line x1="625" y1="305" x2="865" y2="305" stroke="#111111" stroke-width="1.5" stroke-dasharray="5 3" marker-end="url(#arrow)"/>
+        <rect x="706" y="283" width="112" height="17" fill="#ffffff"/>
+        <text x="762" y="296" text-anchor="middle" font-size="11" fill="#111111">HALT &amp; pipe_empty</text>
+
+        <!-- S_HALTED self-loop -->
+        <path d="M 961 284 C 1012 268, 1012 332, 961 316" fill="none" stroke="#111111" stroke-width="1.5" marker-end="url(#arrow)"/>
+        <text x="1028" y="304" text-anchor="middle" font-size="11" fill="#111111">rst=0</text>
+
+        <!-- S_ERROR (double circle: sticky state) -->
+        <circle cx="430" cy="450" r="48" fill="#ffffff" stroke="#111111" stroke-width="1.8"/>
+        <circle cx="430" cy="450" r="42" fill="none" stroke="#111111" stroke-width="1.2"/>
+        <text x="430" y="443" text-anchor="middle" font-size="12.5" font-weight="700" fill="#111111">S_ERROR</text>
+        <text x="430" y="460" text-anchor="middle" font-size="10" fill="#333333">err=1, freeze=1</text>
+
+        <!-- Active Group -> S_ERROR -->
+        <line x1="430" y1="355" x2="430" y2="400" stroke="#111111" stroke-width="1.7" marker-end="url(#arrow)"/>
+        <text x="488" y="382" text-anchor="middle" font-size="11" fill="#111111">error_event</text>
+
+        <!-- S_DRAIN -> S_ERROR -->
+        <path d="M 765 190 C 765 390, 680 450, 480 450" fill="none" stroke="#111111" stroke-width="1.5" marker-end="url(#arrow)"/>
+        <text x="688" y="425" text-anchor="middle" font-size="11" fill="#111111">wb_error</text>
+
+        <!-- S_ERROR self-loop -->
+        <path d="M 384 434 C 334 418, 334 482, 384 466" fill="none" stroke="#111111" stroke-width="1.5" marker-end="url(#arrow)"/>
+        <text x="318" y="454" text-anchor="middle" font-size="11" fill="#111111">rst=0</text>
+
+        <!-- Footnote -->
+        <text x="20" y="516" font-size="10.5" fill="#444444">Note: Double circle = sticky state until synchronous rst=1. Any state with rst=1 → S_RESET. Decision #4: ID errors are suppressed when branch=1.</text>
+      </svg>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th>State / Event (Mealy)</th>
+          <th>pc_en</th>
+          <th>pc_load</th>
+          <th>ifid_en</th>
+          <th>ifid_flush</th>
+          <th>idex_flush</th>
+          <th>exwb_flush</th>
+          <th>stack_freeze</th>
+          <th>halted</th>
+          <th>error</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td>S_RESET</td><td>0</td><td>0</td><td>0</td><td>1</td><td>1</td><td>1</td><td>0</td><td>0</td><td>0</td></tr>
+        <tr><td>Normal (S_RUN)</td><td>1</td><td>0</td><td>1</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+        <tr><td>Hazard → S_STALL</td><td>0</td><td>0</td><td>0</td><td>0</td><td>1</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+        <tr><td>Branch → S_FLUSH</td><td>1</td><td>1</td><td>0</td><td>1</td><td>1</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+        <tr><td>HALT / S_DRAIN</td><td>0</td><td>0</td><td>0</td><td>1</td><td>1</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+        <tr><td>S_HALTED (Moore)</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>1</td><td>0</td></tr>
+        <tr><td>S_ERROR (Moore)</td><td>0</td><td>0</td><td>0</td><td>1</td><td>1</td><td>1</td><td>1*</td><td>0</td><td>1</td></tr>
+      </tbody>
+    </table>
+    <p class="caption">* On the error transition cycle, <code>stack_freeze = 0</code> to prevent a combinational loop; it asserts <code>1</code> from the registered <code>S_ERROR</code> state.</p>
+  </section>
+
+  <!-- ==================== 2. ULTRA-SIMPLE BLOCK DIAGRAM ==================== -->
+  <section>
+    <h2>2. Control Unit — Simple 3-Step Flow (<code>control_unit.v</code>)</h2>
+    <div class="frame">
+      <svg id="block-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 250" font-family="Segoe UI, Arial, sans-serif">
+        <defs>
+          <marker id="arr2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#111111"/>
+          </marker>
+        </defs>
+        <rect x="0" y="0" width="980" height="250" fill="#ffffff"/>
+
+        <!-- Outer dashed boundary -->
+        <rect x="130" y="18" width="675" height="175" rx="10" fill="none" stroke="#777777" stroke-width="1.3" stroke-dasharray="6 4"/>
+        <text x="145" y="38" font-size="11.5" font-weight="700" fill="#333333">control_unit.v</text>
+
+        <!-- Left input: Instruction -->
+        <text x="16" y="102" font-size="12" font-weight="700" fill="#111111">Instruction</text>
+        <text x="16" y="118" font-size="10.5" fill="#444444">(from IF/ID)</text>
+        <line x1="92" y1="106" x2="152" y2="106" stroke="#111111" stroke-width="1.6" marker-end="url(#arr2)"/>
+
+        <!-- BOX 1: Decoder -->
+        <rect x="155" y="64" width="175" height="84" rx="6" fill="#ffffff" stroke="#111111" stroke-width="1.8"/>
+        <text x="242" y="90" text-anchor="middle" font-size="13" font-weight="700" fill="#111111">1. Decoder</text>
+        <text x="242" y="110" text-anchor="middle" font-size="11" font-style="italic" fill="#444444">"What is the command?"</text>
+        <text x="242" y="131" text-anchor="middle" font-size="10.5" fill="#222222">10 Opcodes / Illegal</text>
+
+        <!-- Arrow 1 -> 2 -->
+        <line x1="330" y1="106" x2="380" y2="106" stroke="#111111" stroke-width="1.6" marker-end="url(#arr2)"/>
+
+        <!-- BOX 2: Hazard & Error -->
+        <rect x="383" y="64" width="185" height="84" rx="6" fill="#ffffff" stroke="#111111" stroke-width="1.8"/>
+        <text x="475" y="90" text-anchor="middle" font-size="13" font-weight="700" fill="#111111">2. Hazard &amp; Error</text>
+        <text x="475" y="110" text-anchor="middle" font-size="11" font-style="italic" fill="#444444">"Any conflict or error?"</text>
+        <text x="475" y="131" text-anchor="middle" font-size="10.5" fill="#222222">Hazard, Branch, Error, Empty</text>
+
+        <!-- Bottom input into Box 2 -->
+        <line x1="475" y1="212" x2="475" y2="151" stroke="#111111" stroke-width="1.5" marker-end="url(#arr2)"/>
+        <text x="475" y="229" text-anchor="middle" font-size="11" fill="#333333">From EX, WB &amp; Stack (branch_taken, depth_eff, wb_err, valid)</text>
+
+        <!-- Arrow 2 -> 3 -->
+        <line x1="568" y1="106" x2="618" y2="106" stroke="#111111" stroke-width="1.6" marker-end="url(#arr2)"/>
+
+        <!-- BOX 3: 7-State FSM -->
+        <rect x="621" y="64" width="165" height="84" rx="6" fill="#ffffff" stroke="#111111" stroke-width="1.8"/>
+        <text x="703" y="90" text-anchor="middle" font-size="13" font-weight="700" fill="#111111">3. 7-State FSM</text>
+        <text x="703" y="110" text-anchor="middle" font-size="11" font-style="italic" fill="#444444">"What to do now?"</text>
+        <text x="703" y="131" text-anchor="middle" font-size="10.5" fill="#222222">Run / Stall / Flush / Stop</text>
+
+        <!-- Right output from Box 3 -->
+        <line x1="786" y1="106" x2="836" y2="106" stroke="#111111" stroke-width="1.6" marker-end="url(#arr2)"/>
+        <text x="844" y="98" font-size="12" font-weight="700" fill="#111111">CPU Control</text>
+        <text x="844" y="115" font-size="10.5" fill="#444444">PC, Flush, Stall,</text>
+        <text x="844" y="130" font-size="10.5" fill="#444444">Halt, Error, Freeze</text>
+      </svg>
+    </div>
+    <p class="caption">
+      <strong>10 Opcodes:</strong>
+      <code>NOP</code>, <code>PUSH</code>, <code>POP</code>, <code>ADD</code>, <code>SUB</code>, <code>AND</code>, <code>OR</code>, <code>JMP</code>, <code>JZ</code>, <code>HALT</code> (others → <code>ERROR</code>).
+      &nbsp;|&nbsp;
+      <strong><code>depth_eff</code>:</strong> current stack depth including pending WB/EX ops (so <code>PUSH 5; POP</code> on an empty stack works without false underflow).
+    </p>
+  </section>
+
+  <!-- ==================== 3. DATA HAZARD (1-CYCLE STALL) ==================== -->
+  <section>
+    <h2>3. Data Hazard — 1-Cycle Stall Example (<code>PUSH 5; PUSH 3; ADD; HALT</code>)</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Cycle</th>
+          <th>IF</th>
+          <th>ID</th>
+          <th>EX</th>
+          <th>WB</th>
+          <th>FSM / Control Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td>1</td><td>PUSH 5</td><td>—</td><td>—</td><td>—</td><td>S_RUN (normal)</td></tr>
+        <tr><td>2</td><td>PUSH 3</td><td>PUSH 5</td><td>—</td><td>—</td><td>S_RUN (normal)</td></tr>
+        <tr><td>3</td><td>ADD</td><td>PUSH 3</td><td>PUSH 5</td><td>—</td><td>S_RUN (PUSH does not read stack → 0 stall)</td></tr>
+        <tr style="background:#eeeeee; font-weight:700;">
+          <td>4</td><td>HALT</td><td>ADD (hold)</td><td>PUSH 3</td><td>PUSH 5</td>
+          <td>HAZARD → S_STALL (pc_en=0, ifid_en=0, idex_flush=1)</td>
+        </tr>
+        <tr><td>5</td><td>HALT</td><td>ADD (reads 3, 5)</td><td><em>(bubble)</em></td><td>PUSH 3 (write-through)</td><td>S_RUN (WB forwards new TOS=3 to ID)</td></tr>
+        <tr><td>6</td><td>—</td><td>HALT</td><td>ADD</td><td><em>(bubble)</em></td><td>S_DRAIN (stop fetch, let EX/WB finish)</td></tr>
+        <tr><td>7</td><td>—</td><td>—</td><td><em>(bubble)</em></td><td>ADD (writes 8)</td><td>S_DRAIN (draining)</td></tr>
+        <tr><td>8</td><td>—</td><td>—</td><td>—</td><td><em>(bubble)</em></td><td>S_HALTED (pipe_empty → halted = 1)</td></tr>
+      </tbody>
+    </table>
+    <p class="caption">
+      <strong>Why 1 cycle instead of 2?</strong> Because <code>hardware_stack.v</code> supports <strong>write-through</strong>: as soon as <code>PUSH 3</code> reaches WB (Cycle 5), its value is immediately visible on <code>TOS</code> for <code>ADD</code> in ID.
+    </p>
+  </section>
+
+  <!-- ==================== 4. CONTROL HAZARD (2-CYCLE BRANCH PENALTY) ==================== -->
+  <section>
+    <h2>4. Control Hazard — 2-Cycle Branch Penalty (<code>JZ</code> Taken in EX)</h2>
+    <div class="frame">
+      <svg id="branch-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 210" font-family="Segoe UI, Arial, sans-serif">
+        <defs>
+          <marker id="arr4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#111111"/>
+          </marker>
+        </defs>
+        <rect x="0" y="0" width="980" height="210" fill="#ffffff"/>
+
+        <!-- IF (Wrong path #2) -->
+        <rect x="30" y="34" width="185" height="92" rx="6" fill="#f4f4f4" stroke="#111111" stroke-width="1.6" stroke-dasharray="5 3"/>
+        <text x="122" y="58" text-anchor="middle" font-size="12.5" font-weight="700" fill="#111111">IF (PC + 2)</text>
+        <text x="122" y="78" text-anchor="middle" font-size="11" fill="#333333">Wrong-Path Instr #2</text>
+        <text x="122" y="106" text-anchor="middle" font-size="11.5" font-weight="700" fill="#111111">X  FLUSHED (ifid_flush=1)</text>
+
+        <line x1="215" y1="80" x2="255" y2="80" stroke="#111111" stroke-width="1.5" marker-end="url(#arr4)"/>
+
+        <!-- ID (Wrong path #1) -->
+        <rect x="258" y="34" width="185" height="92" rx="6" fill="#f4f4f4" stroke="#111111" stroke-width="1.6" stroke-dasharray="5 3"/>
+        <text x="350" y="58" text-anchor="middle" font-size="12.5" font-weight="700" fill="#111111">ID (PC + 1)</text>
+        <text x="350" y="78" text-anchor="middle" font-size="11" fill="#333333">Wrong-Path Instr #1</text>
+        <text x="350" y="106" text-anchor="middle" font-size="11.5" font-weight="700" fill="#111111">X  FLUSHED (idex_flush=1)</text>
+
+        <line x1="443" y1="80" x2="483" y2="80" stroke="#111111" stroke-width="1.5" marker-end="url(#arr4)"/>
+
+        <!-- EX (JZ Taken!) -->
+        <rect x="486" y="34" width="210" height="92" rx="6" fill="#ffffff" stroke="#111111" stroke-width="2.4"/>
+        <text x="591" y="58" text-anchor="middle" font-size="12.5" font-weight="700" fill="#111111">EX (JZ / JMP)</text>
+        <text x="591" y="78" text-anchor="middle" font-size="11" font-weight="700" fill="#111111">branch_taken = 1</text>
+        <text x="591" y="106" text-anchor="middle" font-size="10.5" fill="#111111">NOT flushed (exwb_flush=0)</text>
+
+        <line x1="696" y1="80" x2="736" y2="80" stroke="#111111" stroke-width="1.8" marker-end="url(#arr4)"/>
+
+        <!-- WB (JZ commits pop) -->
+        <rect x="739" y="34" width="210" height="92" rx="6" fill="#ffffff" stroke="#111111" stroke-width="1.8"/>
+        <text x="844" y="58" text-anchor="middle" font-size="12.5" font-weight="700" fill="#111111">WB (Next Cycle)</text>
+        <text x="844" y="80" text-anchor="middle" font-size="11" fill="#111111">JZ advances to WB</text>
+        <text x="844" y="102" text-anchor="middle" font-size="11" font-weight="700" fill="#111111">and pops TOS safely</text>
+
+        <!-- Bottom note: PC load -->
+        <path d="M 591 126 L 591 168 L 122 168 L 122 129" fill="none" stroke="#111111" stroke-width="1.5" marker-end="url(#arr4)"/>
+        <rect x="250" y="156" width="235" height="22" fill="#ffffff"/>
+        <text x="367" y="171" text-anchor="middle" font-size="11" font-weight="700" fill="#111111">PC ← branch_addr (pc_en=1, pc_load=1)</text>
+
+        <text x="490" y="198" text-anchor="middle" font-size="10.5" font-style="italic" fill="#444444">2 wrong-path instructions discarded = 2-cycle taken branch penalty (0-cycle if JZ is not taken)</text>
+      </svg>
+    </div>
+  </section>
+
+  <!-- ==================== 5. VERIFICATION SUMMARY ==================== -->
+  <section>
+    <h2>5. Verification Summary (<code>tb_control_fsm.v</code> &amp; <code>tb_system_all.v</code>)</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Test Case (Self-Checking)</th>
+          <th>What It Verifies</th>
+          <th>Result</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td>1</td><td>Decoder Truth Table</td><td>All 10 mandatory opcodes + illegal opcodes + bubble safe defaults</td><td><strong>PASS</strong></td></tr>
+        <tr><td>2</td><td>7 FSM States &amp; Transitions</td><td>RESET, RUN, STALL, FLUSH, DRAIN, HALTED, ERROR</td><td><strong>PASS</strong></td></tr>
+        <tr><td>3</td><td>Mealy Same-Cycle Stall/Flush</td><td>Zero-delay <code>idex_flush</code> / <code>ifid_flush</code> on hazard &amp; branch (Dec. #1)</td><td><strong>PASS</strong></td></tr>
+        <tr><td>4</td><td>Priority Conflicts</td><td>Simultaneous events strictly obey <code>error &gt; branch &gt; hazard &gt; HALT</code></td><td><strong>PASS</strong></td></tr>
+        <tr><td>5</td><td>Branch Inside S_DRAIN</td><td>Older taken branch cancels wrong-path HALT and resumes (Dec. #2)</td><td><strong>PASS</strong></td></tr>
+        <tr><td>6</td><td>Effective Depth Checks</td><td><code>depth_eff</code> underflow/overflow boundaries &amp; <code>PUSH 5; POP</code> (Dec. #3)</td><td><strong>PASS</strong></td></tr>
+        <tr><td>7</td><td>Wrong-Path Error Suppression</td><td>ID error suppressed when <code>branch_taken=1</code>; WB error never suppressed (Dec. #4)</td><td><strong>PASS</strong></td></tr>
+        <tr><td>8</td><td>Sticky Terminal States</td><td><code>S_HALTED</code> &amp; <code>S_ERROR</code> hold until synchronous <code>rst=1</code> (Dec. #8)</td><td><strong>PASS</strong></td></tr>
+        <tr><td>9</td><td><code>id_ex_register</code> + Full System</td><td>Normal latch, bubble on flush/reset, and end-to-end <code>tb_system_all</code></td><td><strong>PASS</strong></td></tr>
+      </tbody>
+    </table>
+    <p class="caption">
+      Tip for slides: Pair this table with one waveform screenshot from <code>docs/u_sample.png</code> (1-cycle stall) or <code>docs/u_jzt.png</code> (2-cycle taken branch flush).
+    </p>
+  </section>
+</div>
+
+<script>
+  function downloadSVG(svgId, filename) {
+    const svg = document.getElementById(svgId);
+    const serializer = new XMLSerializer();
+    let source = serializer.serializeToString(svg);
+    if (!source.match(/^<svg[^>]+xmlns="http\:\/\/www\.w3\.org\/2000\/svg"/)) {
+      source = source.replace(/^<svg/, '<svg xmlns="http://www.w3.org/2000/svg"');
+    }
+    const blob = new Blob([source], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+</script>
+</body>
+</html>

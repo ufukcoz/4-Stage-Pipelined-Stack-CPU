@@ -1,0 +1,21 @@
+# Simulation & build artifacts
+build/
+*.vcd
+*.vvp
+*.out
+*.log
+*.lxt
+*.lxt2
+
+# Python artifacts
+__pycache__/
+*.pyc
+
+# OS / editor junk
+.DS_Store
+Thumbs.db
+~$*
+*.tmp
+
+# Local simulator install (download separately; do not commit binaries)
+tools/iverilog/
