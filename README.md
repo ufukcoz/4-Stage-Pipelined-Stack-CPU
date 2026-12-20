@@ -2,27 +2,37 @@
 
 A 16-bit, zero-register, 4-stage pipelined stack processor implemented in Verilog HDL. Because the ISA has no data memory (`LOAD`/`STORE`), the pipeline omits the `MEM` stage and runs as **IF -> ID -> EX -> WB**, using a 16x16 hardware LIFO stack as the sole data store.
 
+## Team & Contributions
+
+| Member | Role | Owned Modules & Deliverables |
+| :--- | :--- | :--- |
+| **Melike** (Member A) | IF Stage & Top-Level Integration | `pc`, `instruction_rom`, `if_id_register`, `top_stack_cpu` integration |
+| **Tolga** (Member B) | ID Stage & Control Unit | `decoder`, 7-state `control_unit` FSM, `id_ex_register`, interactive FSM diagram (`docs/member_b_fsm_diagram.html`) |
+| **Ufuk** (Member C) | WB Stage & Hardware Stack | `ex_wb_register`, `wb_stage`, 16x16 `hardware_stack` with write-through, `tb/tb_stack.v`, `scripts/plot_waveforms.py`, interactive web simulator (`docs/index.html`) |
+| **Sıla** (Member D) | EX Stage & System Verification | `alu`, `branch_unit`, end-to-end testbench (`tb/tb_system_all.v`), CPI and performance analysis |
+
 ## Interactive Tools & Diagrams
 
-- **Pipeline Simulator:** <a href="https://ufukcoz.github.io/4-Stage-Pipelined-Stack-CPU/" target="_blank" rel="noopener noreferrer">ufukcoz.github.io/4-Stage-Pipelined-Stack-CPU</a>
-- **Control Unit FSM Diagram:** <a href="https://ufukcoz.github.io/4-Stage-Pipelined-Stack-CPU/member_b_fsm_diagram.html" target="_blank" rel="noopener noreferrer">ufukcoz.github.io/4-Stage-Pipelined-Stack-CPU/member_b_fsm_diagram.html</a>
+- **Pipeline Simulator (Ufuk):** <a href="https://ufukcoz.github.io/4-Stage-Pipelined-Stack-CPU/" target="_blank" rel="noopener noreferrer">ufukcoz.github.io/4-Stage-Pipelined-Stack-CPU</a>
+- **Control Unit FSM Diagram (Tolga):** <a href="https://ufukcoz.github.io/4-Stage-Pipelined-Stack-CPU/member_b_fsm_diagram.html" target="_blank" rel="noopener noreferrer">ufukcoz.github.io/4-Stage-Pipelined-Stack-CPU/member_b_fsm_diagram.html</a>
 
 The browser simulator steps through the RTL cycle by cycle, includes all 7 verification programs, and supports assembling custom instructions.
 
 ## Architecture Overview
 
-| Stage | Primary Modules | Responsibilities |
-| :--- | :--- | :--- |
-| **IF** | `pc`, `instruction_rom`, `if_id_register` | Maintains an 8-bit PC indexing a 256x16 instruction ROM (`0x00`–`0xFF`); selects `PC + 1` or the EX branch target. |
-| **ID** | `decoder`, `control_unit`, `id_ex_register` | Decodes `[15:12]` opcode and `[7:0]` immediate/address, reads `TOS`/`NOS` combinationally from the stack, and evaluates hazards, faults, and halt requests via a 7-state FSM. |
-| **EX** | `alu`, `branch_unit`, `ex_wb_register` | Sign-extends 8-bit immediates to 16 bits, executes ALU operations (`NOS op TOS`), and resolves `JMP` / `JZ` branches. |
-| **WB** | `wb_stage`, `hardware_stack` | Gates invalid bubbles (`valid == 0 -> NONE`) and commits `PUSH`, `POP1`, or `REPLACE2` updates to the 16x16 stack on `posedge clk`. |
+| Stage | Owner | Primary Modules | Responsibilities |
+| :--- | :--- | :--- | :--- |
+| **IF** | Melike | `pc`, `instruction_rom`, `if_id_register` | Maintains an 8-bit PC indexing a 256x16 instruction ROM (`0x00`–`0xFF`); selects `PC + 1` or the EX branch target. |
+| **ID** | Tolga | `decoder`, `control_unit`, `id_ex_register` | Decodes `[15:12]` opcode and `[7:0]` immediate/address, reads `TOS`/`NOS` combinationally from the stack, and evaluates hazards, faults, and halt requests via a 7-state FSM. |
+| **EX** | Sıla | `alu`, `branch_unit` | Sign-extends 8-bit immediates to 16 bits, executes ALU operations (`NOS op TOS`), and resolves `JMP` / `JZ` branches. |
+| **WB** | Ufuk | `ex_wb_register`, `wb_stage`, `hardware_stack` | Gates invalid bubbles (`valid == 0 -> NONE`) and commits `PUSH`, `POP1`, or `REPLACE2` updates to the 16x16 stack on `posedge clk`. |
 
-### Pipeline Registers
+### Pipeline Registers & Top-Level Integration (Melike, Tolga, Ufuk)
 
-- **`IF/ID`:** Latches the 16-bit fetched instruction and `valid` flag. Controlled by `ifid_en` (stall hold) and `ifid_flush` (bubble injection).
-- **`ID/EX`:** Latches `valid`, `alu_op[2:0]`, `stack_op[2:0]`, `is_jmp`, `is_jz`, `tos[15:0]`, `nos[15:0]`, and `imm[7:0]`. Cleared to a bubble on `idex_flush` or synchronous reset.
-- **`EX/WB`:** Latches `valid`, `alu_result[15:0]`, and `stack_op[2:0]`. Cleared to a bubble on `exwb_flush` or synchronous reset.
+- **`IF/ID` (Melike):** Latches the 16-bit fetched instruction and `valid` flag. Controlled by `ifid_en` (stall hold) and `ifid_flush` (bubble injection).
+- **`ID/EX` (Tolga):** Latches `valid`, `alu_op[2:0]`, `stack_op[2:0]`, `is_jmp`, `is_jz`, `tos[15:0]`, `nos[15:0]`, and `imm[7:0]`. Cleared to a bubble on `idex_flush` or synchronous reset.
+- **`EX/WB` (Ufuk):** Latches `valid`, `alu_result[15:0]`, and `stack_op[2:0]`. Cleared to a bubble on `exwb_flush` or synchronous reset.
+- **`top_stack_cpu` (Melike):** Connects all four pipeline stages, computes `depth_eff_total` by combining WB `depth_eff` with the EX-stage delta, and routes control, branch, and write-through feedback buses.
 
 ## Instruction Set Architecture (16-bit)
 
@@ -49,7 +59,7 @@ Binary ALU operations follow Forth operand ordering (`NOS op TOS`), where `TOS =
 
 All unassigned opcodes (`0x7`, `0x8`, `0xB`–`0xE`) are flagged as illegal in ID and transition the CPU to `S_ERROR`.
 
-## Control Unit, Hazards & Exception Handling
+## Control Unit, Hazards & Exception Handling (Tolga)
 
 The control unit implements a 7-state FSM: `S_RESET`, `S_RUN`, `S_STALL`, `S_FLUSH`, `S_DRAIN`, `S_HALTED`, and `S_ERROR`.
 
@@ -57,7 +67,7 @@ The control unit implements a 7-state FSM: `S_RESET`, `S_RUN`, `S_STALL`, `S_FLU
 - **WB-to-ID dependency (0 stalls):** Combinational write-through in `hardware_stack.v` forwards the post-write `TOS`, `NOS`, and `depth_eff` to ID within the same clock cycle.
 - **EX-to-ID dependency (1-cycle stall):** If a valid instruction in EX modifies the stack (`stack_op != NONE`) and the instruction in ID reads the stack (`ADD`, `SUB`, `AND`, `OR`, `JZ`), the FSM enters `S_STALL` for one cycle, freezing `PC` and `IF/ID` while injecting a bubble into `ID/EX`. On the following cycle, the writer moves to WB and supplies the updated operands via write-through.
 
-### Control Hazards (Branches)
+### Control Hazards (Branches — Sıla & Tolga)
 Branches are resolved in EX by `branch_unit` (`branch_taken = valid && (is_jmp || (is_jz && tos == 0))`). When taken:
 - `pc_load` updates `PC` to `branch_addr[7:0]`.
 - `ifid_flush` and `idex_flush` discard the two speculatively fetched instructions (`S_FLUSH`, 2-cycle penalty).
@@ -71,7 +81,7 @@ When `HALT` is decoded in ID, the FSM flushes `IF/ID` and `ID/EX`. If instructio
 - **Early ID fault checks:** ID checks `depth_eff_total < min_depth` (underflow) and `PUSH && depth_eff_total >= 16` (overflow), in addition to WB boundary checks inside `hardware_stack.v`.
 - **Loop-free freeze:** Any fault asserts `error` immediately, flushes all three pipeline registers, and latches into sticky `S_ERROR`. The `stack_freeze` signal is driven directly from the registered `S_ERROR` state rather than combinational fault flags, avoiding combinational loops between the stack and control unit. Once frozen, `SP` and `mem[0:15]` remain locked until synchronous `rst`.
 
-## Hardware Stack & Writeback Stage
+## Hardware Stack & Writeback Stage (Ufuk)
 
 `hardware_stack.v` contains a 16-entry, 16-bit register array (`mem[0:15]`) and a 5-bit pointer `SP` (`0` = empty, `16` = full). `SP` always points to the next free slot.
 
@@ -90,14 +100,14 @@ When `HALT` is decoded in ID, the FSM flushes `IF/ID` and `ID/EX`. If instructio
 
 Out-of-range reads (e.g., `mem[SP-2]` when `SP < 2`) return `16'h0000`. Synchronous reset clears `SP` and all 16 entries to zero.
 
-## Verification
+## Verification (Ufuk & Sıla)
 
 All RTL modules and testbenches compile with `iverilog -Wall` (Icarus Verilog 12.0) with zero warnings.
 
-### Unit Testbench (`tb/tb_stack.v`)
+### Unit Testbench — `tb/tb_stack.v` (Ufuk)
 All 16 hardware stack scenarios pass: synchronous reset, empty/full flags, single and multi-push, `TOS`/`NOS` ordering, `POP1`, `REPLACE2`, combinational write-through (`tos`, `nos`, `depth_eff`), depth tracking, full capacity (`depth = 16`), overflow and underflow protection, boundary conditions (`0` and `16`), `ERROR` freeze lock, bubble isolation (`valid = 0`), and post-bubble recovery.
 
-### System Testbench (`tb/tb_system_all.v`)
+### System Testbench & Performance Analysis — `tb/tb_system_all.v` (Sıla)
 All 7 end-to-end programs pass:
 
 | Program | Instruction Sequence / Target Behavior | Verified Final State | Result |
