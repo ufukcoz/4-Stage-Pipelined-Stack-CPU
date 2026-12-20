@@ -100,7 +100,7 @@ When `HALT` is decoded in ID, the FSM flushes `IF/ID` and `ID/EX`. If instructio
 
 Out-of-range reads (e.g., `mem[SP-2]` when `SP < 2`) return `16'h0000`. Synchronous reset clears `SP` and all 16 entries to zero.
 
-## Verification (Ufuk & Sıla)
+## Verification (Sıla)
 
 All RTL modules and testbenches compile with `iverilog -Wall` (Icarus Verilog 12.0) with zero warnings.
 
