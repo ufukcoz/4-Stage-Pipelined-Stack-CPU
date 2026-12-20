@@ -4,8 +4,8 @@ A 16-bit, zero-register, 4-stage pipelined stack processor implemented in Verilo
 
 ## Interactive Tools & Diagrams
 
-- **Pipeline Simulator:** [ufukcoz.github.io/4-Stage-Pipelined-Stack-CPU](https://ufukcoz.github.io/4-Stage-Pipelined-Stack-CPU/)
-- **Control Unit FSM Diagram:** [docs/member_b_fsm_diagram.html](https://github.com/ufukcoz/4-Stage-Pipelined-Stack-CPU/blob/main/docs/member_b_fsm_diagram.html)
+- **Pipeline Simulator:** <a href="https://ufukcoz.github.io/4-Stage-Pipelined-Stack-CPU/" target="_blank" rel="noopener noreferrer">ufukcoz.github.io/4-Stage-Pipelined-Stack-CPU</a>
+- **Control Unit FSM Diagram:** <a href="https://ufukcoz.github.io/4-Stage-Pipelined-Stack-CPU/member_b_fsm_diagram.html" target="_blank" rel="noopener noreferrer">ufukcoz.github.io/4-Stage-Pipelined-Stack-CPU/member_b_fsm_diagram.html</a>
 
 The browser simulator steps through the RTL cycle by cycle, includes all 7 verification programs, and supports assembling custom instructions.
 
